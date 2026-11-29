@@ -4,9 +4,8 @@ A hands-on learning project for understanding, designing, building, testing, and
 
 The project uses a Books API as its core application. We progressively introduce API design, authentication, session management, authorization, token security, and other API security mechanisms using practical implementations.
 
-## Objectives
+## 1. Objectives
 
-- Understand REST API design and HTTP fundamentals.
 - Design and implement APIs using Python and FastAPI.
 - Learn session-based and token-based authentication.
 - Implement Role-Based Access Control (RBAC) and explore other authorization models.
@@ -17,7 +16,7 @@ The project uses a Books API as its core application. We progressively introduce
 - Develop practical API security and software architecture skills.
 - Maintain technical notes and implementation history for future reference and interview preparation.
 
-## 1. Project Architecture
+## 2. Project Architecture
 
 The project is organized as a monorepo containing independently developed frontend and backend applications.
 
@@ -34,31 +33,28 @@ The project is organized as a monorepo containing independently developed fronte
 | Session storage | Redis, when introduced | Server-side session management |
 | Identity provider | Okta, when introduced | Identity and authentication integration |
 
-## 2. Technology Stack
+## 3. Prerequisites
 
-The project uses Python and FastAPI as its primary development stack.
+Ensure the following tools are installed before setting up the project locally.
 
-| Technology | Purpose |
-|---|---|
-| Python 3.12 | Primary programming language |
-| FastAPI | REST API development framework |
-| Uvicorn | ASGI server for running the application |
-| Pydantic | Data validation and serialization (through FastAPI) |
-| pytest | Automated testing framework |
-| HTTPX | HTTP client and testing support |
-| Postman | Manual API testing and request inspection |
-| curl | Command-line HTTP testing |
-| Git | Version control |
+| Tool | Purpose | Requirement |
+|---|---|---|
+| Python | Backend development | Python 3.12+ |
+| PostgreSQL | Relational database | PostgreSQL 16+ |
+| Node.js | Frontend development | Node.js 22 LTS+ |
+| npm | Frontend package management | Bundled with Node.js |
+| Git | Version control | Latest stable version |
+| Docker | Containerization | Latest stable version |
+| Docker Compose | Multi-container orchestration | V2 |
+| Postman | API development and testing | Latest version |
+| cURL | HTTP requests and API testing | Available on command line |
 
-Additional technologies will be introduced when relevant:
+### Recommended development tools
 
-- PostgreSQL — persistent data storage.
-- Docker — application containerization.
-- Okta — identity and access management.
-- Node.js LTS — alternative implementation and ecosystem comparisons.
-- React or plain JavaScript — frontend testing when useful.
-
-## 3. Repository Structure
+- Visual Studio Code or another Python/TypeScript-compatible IDE.
+- GitHub account for repository management and CI/CD.
+- GitHub Actions for automated workflows and quality checks.
+## 4. Repository Structure
 
 The project follows a modular structure to keep API endpoints, business logic, data models, and security components separate.
 
@@ -94,7 +90,7 @@ secure-api-lab/
 
 The local Python virtual environment (`.venv`) is maintained at the repository root and is not committed to Git.
 
-### Directory Responsibilities
+### 5. Directory Responsibilities
 
 | Directory | Responsibility |
 |---|---|
@@ -107,25 +103,7 @@ The local Python virtual environment (`.venv`) is maintained at the repository r
 
 The structure will evolve as additional security modules are introduced.
 
-## 4. Prerequisites
-
-Before setting up the project, ensure the following are installed:
-
-- Python 3.12
-- pip
-- Git
-- Postman (optional, but recommended)
-- VS Code, PyCharm, or another Python-compatible IDE
-
-Verify the installations:
-
-```bash
-python3.12 --version
-python3.12 -m pip --version
-git --version
-```
-
-## 5. Development Environment Setup
+## 6. Development Environment Setup
 
 We use Python's built-in `venv` module for environment isolation.
 
@@ -197,50 +175,66 @@ pip install -r requirements.txt
 
 Use either `venv` or Conda for the project environment, not both simultaneously.
 
-## 6. Dependencies and Packages
-
-The following packages are currently used.
-
-| Package | Purpose |
-|---|---|
-| `fastapi` | Provides the framework for building REST APIs |
-| `uvicorn[standard]` | Runs the FastAPI application using an ASGI server |
-| `pytest` | Executes automated tests |
-| `httpx` | Provides HTTP client functionality and supports FastAPI test clients |
-
-### Why these packages?
-
-**FastAPI**
-
-Our primary API framework. It provides routing, request handling, data validation, dependency injection, and OpenAPI documentation.
-
-**Uvicorn**
-
-FastAPI is an ASGI application. Uvicorn provides the server that receives HTTP requests and passes them to the application.
-
-**pytest**
-
-Used to automate functional and security tests, including positive and negative test cases.
-
-**HTTPX**
-
-Used by FastAPI's `TestClient` testing functionality to simulate HTTP requests without requiring the application to run on a separate server.
-
-### Updating dependencies
-
-When new dependencies are installed, update the dependency file:
-
-```bash
-pip freeze > requirements.txt
-```
+## 7. Dependencies and Packages
 
 For this learning project, `requirements.txt` currently serves as the dependency snapshot. A dedicated dependency-locking workflow may be introduced later.
+
+## Environment Configuration
+
+The application uses environment variables to manage configuration across development, testing, and production environments.
+
+Sensitive configuration such as database credentials and authentication secrets must never be hardcoded into application code or committed to version control.
+
+### Backend configuration
+
+1. Create a local environment file by copying the example:
+
+   ```bash
+   cp .env.example backend/.env
+   ```
+
+   Run this command from the repository root.
+
+2. Update `backend/.env` with your local configuration.
+
+   Example:
+
+   ```dotenv
+   APP_NAME=Secure API Lab
+   APP_ENV=development
+   DEBUG=true
+
+   DATABASE_URL=postgresql+psycopg://<username>:<password>@localhost:5432/secure_api_lab
+
+   LOG_LEVEL=DEBUG
+   ```
+
+3. Ensure that the PostgreSQL database and application user exist before starting the backend.
+
+4. Install the required dependencies and run database migrations before launching the application.
+
+### Environment files
+
+| File | Purpose | Committed to Git? |
+|---|---|---|
+| `.env.example` | Documents required environment variables and example values | Yes |
+| `backend/.env` | Local backend configuration and credentials | No |
+| `frontend/.env.local` | Local frontend configuration | No |
+
+### Security guidelines
+
+- Never commit `.env` files, database passwords, API keys, JWT signing keys, or other credentials.
+- Keep `.env.example` updated whenever new configuration variables are introduced.
+- Use separate configuration and credentials for development, testing, staging, and production.
+- Production secrets must be supplied through an appropriate secrets-management mechanism rather than committed environment files.
+- Never expose sensitive backend configuration through frontend environment variables.
+- If a credential is accidentally committed or exposed, rotate it immediately. Removing it from the latest commit does not necessarily remove it from Git history.
 
 ## 7. Running the Application
 
 Ensure the virtual environment is activated.
 
-From the project root directory, run:
+From the `backend/` directory, run:
 
 ```bash
 uvicorn app.main:app --reload
@@ -253,16 +247,6 @@ http://127.0.0.1:8000
 ```
 
 The `--reload` option automatically restarts the development server when application files change.
-
-### Understanding the command
-
-```text
-uvicorn app.main:app --reload
-        │   │    │
-        │   │    └── FastAPI application instance
-        │   └─────── main.py module
-        └─────────── app package
-```
 
 ### Available Endpoints
 
@@ -319,30 +303,6 @@ python -m pytest -v
 
 The `-v` option displays individual test results.
 
-### Current tests
-
-The initial test suite contains:
-
-| Test | Description |
-|---|---|
-| `test_health_check` | Verifies that the health endpoint returns HTTP 200 and the expected response |
-| `test_root_endpoint` | Verifies that the root endpoint returns the expected welcome information |
-
-Expected output:
-
-```text
-tests/test_health.py::test_health_check PASSED
-tests/test_health.py::test_root_endpoint PASSED
-
-==================== 2 passed ====================
-```
-
-### Why use `python -m pytest`?
-
-Running pytest through the Python interpreter helps ensure that the currently activated Python environment is used.
-
-It also helps avoid certain module import path issues that can occur when invoking the standalone `pytest` executable.
-
 ### Pytest Configuration
 
 The project uses `pytest.ini`:
@@ -363,50 +323,6 @@ This configuration:
 from app.main import app
 ```
 
-## 9. API Testing
-
-We use two primary approaches for manual API testing.
-
-### Postman
-
-Postman is used to:
-
-- Create and execute HTTP requests.
-- Configure request headers.
-- Test authentication mechanisms.
-- Inspect request and response payloads.
-- Manage tokens and environment variables.
-- Create reusable API test collections.
-
-### curl
-
-curl is used to understand HTTP interactions at a lower level.
-
-Example:
-
-```bash
-curl -i http://127.0.0.1:8000/health
-```
-
-The `-i` option displays response headers along with the response body.
-
-Both tools will be used throughout the security exercises.
-
-## 10. Security and Development Guidelines
-
-The following principles apply throughout this project.
-
-1. Never store passwords in plain text.
-2. Never commit credentials, tokens, API keys, or private keys to Git.
-3. Use environment variables or an appropriate secrets-management solution for sensitive configuration.
-4. Validate all incoming requests.
-5. Do not trust client-supplied headers, payloads, or identifiers.
-6. Implement authorization checks independently of authentication.
-7. Test invalid credentials and unauthorized access scenarios.
-8. Use established cryptographic libraries rather than implementing cryptographic primitives ourselves.
-9. Use HTTPS for non-local deployments.
-10. Keep dependencies updated and review security advisories.
-
 ### Development vs Production
 
 This repository initially runs in a local development environment.
@@ -415,7 +331,7 @@ The current setup does not represent a production-ready deployment.
 
 Production considerations such as HTTPS termination, secret management, hardened server configuration, logging, monitoring, rate limiting, and deployment packaging will be introduced as the project evolves.
 
-## Books API
+## 10. Books API
 
 The Books API is the central application used throughout the learning program.
 
