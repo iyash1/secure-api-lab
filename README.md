@@ -1,35 +1,38 @@
 # Secure API Lab
 
-A hands-on learning playground for understanding, implementing, testing, and strengthening REST API security.
+A hands-on learning project for understanding, designing, building, testing, and securing REST APIs.
 
-## 1. About the Project
+The project uses a Books API as its core application. We progressively introduce API design, authentication, session management, authorization, token security, and other API security mechanisms using practical implementations.
 
-**Secure API Lab** is a practical learning project focused on modern REST API security concepts and their real-world implementation.
+## Objectives
 
-The objective is to understand not just how different security mechanisms work, but also why they exist, when to use them, how to implement them correctly, and how they can be exploited when implemented incorrectly.
+- Understand REST API design and HTTP fundamentals.
+- Design and implement APIs using Python and FastAPI.
+- Learn session-based and token-based authentication.
+- Implement Role-Based Access Control (RBAC) and explore other authorization models.
+- Understand OAuth 2.0, OpenID Connect, MFA, JWT, and HMAC.
+- Build a browser-based UI to exercise API functionality and security scenarios.
+- Test APIs using Postman, curl, pytest, and HTTPX.
+- Run the frontend and backend in separate Docker containers.
+- Develop practical API security and software architecture skills.
+- Maintain technical notes and implementation history for future reference and interview preparation.
 
-The project follows a progressive, hands-on approach:
+## 1. Project Architecture
 
-1. Understand the security concept and its underlying principles.
-2. Explore the technical implementation and HTTP interactions.
-3. Implement the concept using Python and FastAPI.
-4. Test the implementation using Postman, curl, and automated tests.
-5. Explore potential security weaknesses through controlled experiments.
-6. Apply security best practices and improve the implementation.
+The project is organized as a monorepo containing independently developed frontend and backend applications.
 
-This is an evolving project. New concepts, modules, exercises, and documentation will be added as the learning progresses.
-
-### Learning Objectives
-
-- Understand authentication and authorization fundamentals.
-- Implement different API authentication mechanisms.
-- Understand token-based and session-based authentication.
-- Learn OAuth 2.0 and OpenID Connect (OIDC).
-- Integrate an external Identity Provider (IdP) using Okta.
-- Implement Multi-Factor Authentication (MFA).
-- Understand cryptographic mechanisms such as hashing and HMAC.
-- Learn API security best practices and common vulnerabilities.
-- Develop the ability to make sound API security and architecture decisions.
+| Component | Technology | Responsibility |
+|---|---|---|
+| Frontend | React, Vite, TypeScript | Browser-based application and security playground |
+| UI components | Ant Design | Frontend component library |
+| Backend | Python, FastAPI | REST API and security implementation |
+| API specification | OpenAPI 3.1 | API contract |
+| API testing | Postman, curl | Manual API testing |
+| Automated testing | pytest, HTTPX | Backend and API tests |
+| Containers | Docker, Docker Compose | Local application orchestration |
+| Database | In-memory initially; PostgreSQL later | Application persistence |
+| Session storage | Redis, when introduced | Server-side session management |
+| Identity provider | Okta, when introduced | Identity and authentication integration |
 
 ## 2. Technology Stack
 
@@ -55,37 +58,41 @@ Additional technologies will be introduced when relevant:
 - Node.js LTS — alternative implementation and ecosystem comparisons.
 - React or plain JavaScript — frontend testing when useful.
 
-## 3. Project Structure
+## 3. Repository Structure
 
 The project follows a modular structure to keep API endpoints, business logic, data models, and security components separate.
 
 ```text
 secure-api-lab/
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── models/
+│   │   ├── services/
+│   │   └── main.py
+│   ├── tests/
+│   ├── requirements.txt
+│   └── pytest.ini
 │
-├── app/
-│   ├── __init__.py
-│   ├── main.py
-│   │
-│   ├── api/
-│   │   └── __init__.py
-│   │
-│   ├── core/
-│   │   └── __init__.py
-│   │
-│   ├── models/
-│   │   └── __init__.py
-│   │
-│   └── services/
-│       └── __init__.py
+├── frontend/
 │
-├── tests/
-│   └── test_health.py
+├── specs/
+│   └── books-api.yml
 │
-├── .gitignore
-├── pytest.ini
-├── requirements.txt
-└── README.md
+├── docs/
+│   ├── books-api-goals-and-design.md
+│   ├── architecture/
+│   ├── decisions/
+│   ├── diagrams/
+│   └── learning/
+│
+├── docker-compose.yml
+├── README.md
+└── LICENSE
 ```
+
+The local Python virtual environment (`.venv`) is maintained at the repository root and is not committed to Git.
 
 ### Directory Responsibilities
 
@@ -408,44 +415,27 @@ The current setup does not represent a production-ready deployment.
 
 Production considerations such as HTTPS termination, secret management, hardened server configuration, logging, monitoring, rate limiting, and deployment packaging will be introduced as the project evolves.
 
-## 11. Current Learning Roadmap
+## Books API
 
-The project will progressively cover the following subjects.
+The Books API is the central application used throughout the learning program.
 
-| Module | Topic | Status |
+The initial implementation provides book management operations:
+
+| Method | Endpoint | Description |
 |---|---|---|
-| 01 | Authentication fundamentals | In progress |
-| 02 | Basic Authentication | Planned |
-| 03 | Password security and hashing | Planned |
-| 04 | Session-based authentication | Planned |
-| 05 | JWT and token security | Planned |
-| 06 | OAuth 2.0 | Planned |
-| 07 | OpenID Connect | Planned |
-| 08 | Okta integration | Planned |
-| 09 | Multi-Factor Authentication | Planned |
-| 10 | HMAC and request signing | Planned |
-| 11 | API authorization and access control | Planned |
-| 12 | API security testing and hardening | Planned |
-| 13 | Production deployment and security | Planned |
+| GET | `/api/v1/books` | List and search books |
+| POST | `/api/v1/books` | Create a book |
+| GET | `/api/v1/books/{book_id}` | Retrieve a book |
+| PUT | `/api/v1/books/{book_id}` | Replace a book |
+| PATCH | `/api/v1/books/{book_id}` | Partially update a book |
+| DELETE | `/api/v1/books/{book_id}` | Delete a book |
 
-The roadmap is not restrictive. Additional topics will be introduced when they become relevant to the learning objectives.
+The initial implementation will be an unauthenticated baseline. Security mechanisms and authorization policies will be introduced incrementally.
 
-## 12. Learning Philosophy
+Refer to:
 
-This project prioritizes practical understanding over memorizing security terminology.
-
-Every major topic should ideally include:
-
-- Conceptual explanations and real-world examples.
-- Mermaid diagrams illustrating workflows and interactions.
-- Relevant protocol and standards references.
-- Hands-on implementation.
-- API testing using Postman and curl.
-- Automated test cases.
-- Security testing and controlled attack simulations.
-- Real-world architecture considerations and best practices.
-
-The ultimate goal is to develop the ability to design, implement, evaluate, and secure REST APIs in real-world engineering environments.
+- `specs/books-api.yml` — OpenAPI contract.
+- `docs/books-api-goals-and-design.md` — Goals, capabilities, personas, roles, and authorization design.
 
 ---
 

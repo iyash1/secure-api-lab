@@ -1,0 +1,231 @@
+openapi: 3.1.0
+info:
+  title: Secure API Lab - Books API
+  version: 1.0.0
+  summary: A learning API for REST design and API security.
+  description: |
+    The initial contract describes an unauthenticated CRUD baseline.
+    Authentication and authorization will be introduced in later modules
+    as deliberate contract revisions.
+servers:
+  - url: http://localhost:8000
+    description: Local development
+tags:
+  - name: Books
+    description: Create, retrieve, search, update, and delete books.
+paths:
+  /api/v1/books:
+    get:
+      tags: [Books]
+      operationId: listBooks
+      summary: List books
+      parameters:
+        - name: q
+          in: query
+          description: Case-insensitive search across title, authors, ISBN, and publisher.
+          schema: {type: string, minLength: 1, maxLength: 100}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, default: 1}
+        - name: page_size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Page of books.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookListResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+    post:
+      tags: [Books]
+      operationId: createBook
+      summary: Create a book
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BookCreate'}
+      responses:
+        '201':
+          description: Book created.
+          headers:
+            Location:
+              description: URL of the newly created book.
+              schema: {type: string, format: uri-reference}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Book'}
+        '409':
+          description: ISBN already exists.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+  /api/v1/books/{book_id}:
+    parameters:
+      - name: book_id
+        in: path
+        required: true
+        description: UUID identifying the book.
+        schema: {type: string, format: uuid}
+    get:
+      tags: [Books]
+      operationId: getBook
+      summary: Get a book
+      responses:
+        '200':
+          description: Book returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Book'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+    put:
+      tags: [Books]
+      operationId: replaceBook
+      summary: Replace all editable book fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BookReplace'}
+      responses:
+        '200':
+          description: Book replaced.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Book'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: ISBN already belongs to another book.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+    patch:
+      tags: [Books]
+      operationId: updateBook
+      summary: Partially update a book
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: {$ref: '#/components/schemas/BookPatch'}
+      responses:
+        '200':
+          description: Book updated.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Book'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: ISBN already belongs to another book.
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Problem'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+    delete:
+      tags: [Books]
+      operationId: deleteBook
+      summary: Delete a book
+      responses:
+        '204': {description: Book deleted; no response body.}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalServerError'}
+components:
+  schemas:
+    Book:
+      type: object
+      additionalProperties: false
+      required: [id, isbn, title, authors, publisher, publication_date, created_at, updated_at]
+      properties:
+        id: {type: string, format: uuid, readOnly: true}
+        isbn: {type: string, minLength: 10, maxLength: 17, description: ISBN-10 or ISBN-13 with optional hyphens.}
+        title: {type: string, minLength: 1, maxLength: 250}
+        authors:
+          type: array
+          minItems: 1
+          items: {type: string, minLength: 1, maxLength: 150}
+        publisher: {type: string, minLength: 1, maxLength: 150}
+        publication_date: {type: string, format: date, description: ISO 8601 date YYYY-MM-DD.}
+        created_at: {type: string, format: date-time, readOnly: true}
+        updated_at: {type: string, format: date-time, readOnly: true}
+    BookCreate:
+      type: object
+      additionalProperties: false
+      required: [isbn, title, authors, publisher, publication_date]
+      properties:
+        isbn: {type: string, minLength: 10, maxLength: 17}
+        title: {type: string, minLength: 1, maxLength: 250}
+        authors:
+          type: array
+          minItems: 1
+          items: {type: string, minLength: 1, maxLength: 150}
+        publisher: {type: string, minLength: 1, maxLength: 150}
+        publication_date: {type: string, format: date}
+    BookReplace:
+      $ref: '#/components/schemas/BookCreate'
+    BookPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        isbn: {type: string, minLength: 10, maxLength: 17}
+        title: {type: string, minLength: 1, maxLength: 250}
+        authors:
+          type: array
+          minItems: 1
+          items: {type: string, minLength: 1, maxLength: 150}
+        publisher: {type: string, minLength: 1, maxLength: 150}
+        publication_date: {type: string, format: date}
+    BookListResponse:
+      type: object
+      additionalProperties: false
+      required: [items, page, page_size, total_items, total_pages]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Book'}
+        page: {type: integer, minimum: 1}
+        page_size: {type: integer, minimum: 1}
+        total_items: {type: integer, minimum: 0}
+        total_pages: {type: integer, minimum: 0}
+    Problem:
+      type: object
+      description: Problem Details response following RFC 9457 conventions.
+      additionalProperties: true
+      properties:
+        type: {type: string, format: uri-reference}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        instance: {type: string, format: uri-reference}
+        code: {type: string}
+  responses:
+    BadRequest:
+      description: Malformed or unprocessable request.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: Requested book does not exist.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    ValidationError:
+      description: Request validation failed.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    InternalServerError:
+      description: Unexpected server error.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
