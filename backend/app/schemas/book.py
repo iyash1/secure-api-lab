@@ -8,6 +8,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    WithJsonSchema,
     field_validator,
     model_validator,
 )
@@ -19,6 +20,32 @@ AuthorName = Annotated[
     Field(min_length=1, max_length=150),
 ]
 
+# Non-nullable values for PATCH fields.
+# None remains accepted internally to distinguish an omitted
+# field from an explicitly supplied null value.
+PatchTitle = Annotated[
+    str | None,
+    Field(min_length=1, max_length=255),
+    WithJsonSchema({
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255,
+    }),
+]
+
+PatchAuthors = Annotated[
+    list[AuthorName] | None,
+    Field(min_length=1),
+    WithJsonSchema({
+        "type": "array",
+        "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150,
+        },
+        "minItems": 1,
+    }),
+]
 
 def normalize_isbn(value: str | None) -> str | None:
     """
@@ -75,7 +102,15 @@ class BookCreate(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    isbn: str | None = None
+    isbn: str | None = Field(
+        default=None,
+        description=(
+            "ISBN-10 or ISBN-13. ISBN-13 must start with 978 or 979. "
+            "Hyphens and whitespace are removed before storage. "
+            "The ISBN checksum is validated."
+        ),
+        examples=["9780132350884", "0-306-40615-2"],
+    )
     title: str = Field(min_length=1, max_length=255)
     authors: list[AuthorName] = Field(min_length=1)
     publisher: str | None = Field(default=None, max_length=255)
@@ -92,9 +127,17 @@ class BookUpdate(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    isbn: str | None = None
-    title: str | None = Field(default=None, min_length=1, max_length=255)
-    authors: list[AuthorName] | None = Field(default=None, min_length=1)
+    isbn: str | None = Field(
+        default=None,
+        description=(
+            "ISBN-10 or ISBN-13. ISBN-13 must start with 978 or 979. "
+            "Hyphens and whitespace are removed before storage. "
+            "The ISBN checksum is validated."
+        ),
+        examples=["9780132350884", "0-306-40615-2"],
+    )
+    title: PatchTitle = None
+    authors: PatchAuthors = None
     publisher: str | None = Field(default=None, max_length=255)
     publication_date: date | None = None
 

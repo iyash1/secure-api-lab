@@ -1,363 +1,620 @@
 # Secure API Lab
 
-A hands-on learning project for understanding, designing, building, testing, and securing REST APIs.
+A hands-on project for learning how to design, build, test, and secure
+REST APIs using **Python, FastAPI, and PostgreSQL**.
 
-The project uses a Books API as its core application. We progressively introduce API design, authentication, session management, authorization, token security, and other API security mechanisms using practical implementations.
+The Books API is the working application used throughout the project. It
+begins as a functional CRUD API and will progressively incorporate
+authentication, authorization, session management, token security, and
+production-oriented engineering practices.
 
-## 1. Objectives
+> **Current milestone:** Books API foundation. The API currently
+> provides unauthenticated book-management endpoints. Authentication and
+> authorization are planned learning milestones, not implemented
+> features.
 
-- Design and implement APIs using Python and FastAPI.
-- Learn session-based and token-based authentication.
-- Implement Role-Based Access Control (RBAC) and explore other authorization models.
-- Understand OAuth 2.0, OpenID Connect, MFA, JWT, and HMAC.
-- Build a browser-based UI to exercise API functionality and security scenarios.
-- Test APIs using Postman, curl, pytest, and HTTPX.
-- Run the frontend and backend in separate Docker containers.
-- Develop practical API security and software architecture skills.
-- Maintain technical notes and implementation history for future reference and interview preparation.
+## Contents
 
-## 2. Project Architecture
+- [Project goals](#project-goals)
+- [Current implementation](#current-implementation)
+- [Technology stack](#technology-stack)
+- [Architecture](#architecture)
+- [Repository structure](#repository-structure)
+- [Prerequisites](#prerequisites)
+- [Local setup](#local-setup)
+- [Environment configuration](#environment-configuration)
+- [Database migrations](#database-migrations)
+- [Running the backend](#running-the-backend)
+- [API reference](#api-reference)
+- [Testing](#testing)
+- [Development conventions](#development-conventions)
+- [Planned learning areas](#planned-learning-areas)
+- [Security notes](#security-notes)
 
-The project is organized as a monorepo containing independently developed frontend and backend applications.
+------------------------------------------------------------------------
 
-| Component | Technology | Responsibility |
-|---|---|---|
-| Frontend | React, Vite, TypeScript | Browser-based application and security playground |
-| UI components | Ant Design | Frontend component library |
-| Backend | Python, FastAPI | REST API and security implementation |
-| API specification | OpenAPI 3.1 | API contract |
-| API testing | Postman, curl | Manual API testing |
-| Automated testing | pytest, HTTPX | Backend and API tests |
-| Containers | Docker, Docker Compose | Local application orchestration |
-| Database | In-memory initially; PostgreSQL later | Application persistence |
-| Session storage | Redis, when introduced | Server-side session management |
-| Identity provider | Okta, when introduced | Identity and authentication integration |
+## Project goals
 
-## 3. Prerequisites
+The project provides a practical environment for learning API security
+and the software engineering concepts surrounding it.
 
-Ensure the following tools are installed before setting up the project locally.
+- Design and implement REST APIs using Python and FastAPI.
+- Understand HTTP behaviour, API contracts, request validation, and
+  error handling.
+- Implement Basic Authentication, session-based authentication, JWT,
+  OAuth 2.0, and OpenID Connect.
+- Implement Role-Based Access Control (RBAC) and compare it with other
+  authorization models.
+- Explore MFA, HMAC, token lifecycle management, and session security.
+- Build a browser-based interface for exercising API functionality and
+  security scenarios.
+- Test APIs using cURL, Postman, pytest, and HTTPX.
+- Introduce Docker and Docker Compose for local application
+  orchestration.
+- Develop practical skills in API architecture, testing, security, and
+  deployment.
 
-| Tool | Purpose | Requirement |
-|---|---|---|
-| Python | Backend development | Python 3.12+ |
-| PostgreSQL | Relational database | PostgreSQL 16+ |
-| Node.js | Frontend development | Node.js 22 LTS+ |
-| npm | Frontend package management | Bundled with Node.js |
-| Git | Version control | Latest stable version |
-| Docker | Containerization | Latest stable version |
-| Docker Compose | Multi-container orchestration | V2 |
-| Postman | API development and testing | Latest version |
-| cURL | HTTP requests and API testing | Available on command line |
+The Books API is the common application used to put these concepts into
+practice.
 
-### Recommended development tools
+## Current implementation
 
-- Visual Studio Code or another Python/TypeScript-compatible IDE.
-- GitHub account for repository management and CI/CD.
-- GitHub Actions for automated workflows and quality checks.
-## 4. Repository Structure
+The current backend milestone includes:
 
-The project follows a modular structure to keep API endpoints, business logic, data models, and security components separate.
+- FastAPI application and versioned API routes.
+- PostgreSQL persistence using SQLAlchemy 2.x.
+- Pydantic request and response schemas.
+- Alembic database migrations.
+- Book creation, retrieval, listing, partial update, and deletion.
+- Multiple authors per book, preserving their supplied order.
+- Optional ISBN-10 and ISBN-13 validation, including checksum validation
+  and normalization.
+- Pagination and optional title/ISBN search and author filtering.
+- Handling of not-found and duplicate-ISBN errors.
+- Automated schema and API tests using pytest and FastAPI’s test client.
+- OpenAPI documentation generated by FastAPI.
 
-```text
+Authentication and authorization are **not yet implemented**. The
+initial API is an unauthenticated baseline for later security work.
+
+## Technology stack
+
+| Area                        | Technology              | Purpose                                                |
+|:----------------------------|:------------------------|:-------------------------------------------------------|
+| Backend language            | Python 3.12+            | API implementation                                     |
+| API framework               | FastAPI                 | HTTP routing, dependency injection, OpenAPI generation |
+| Data validation             | Pydantic v2             | Request and response validation                        |
+| ORM                         | SQLAlchemy 2.x          | Database models and persistence                        |
+| Database driver             | Psycopg 3               | PostgreSQL connectivity                                |
+| Database                    | PostgreSQL 15+          | Relational data storage                                |
+| Migrations                  | Alembic                 | Version-controlled schema changes                      |
+| API contract                | OpenAPI 3.1             | API description and documentation                      |
+| Automated testing           | pytest, HTTPX           | Schema and API tests                                   |
+| Manual testing              | cURL, Postman           | HTTP request exploration and testing                   |
+| Frontend (planned)          | React, Vite, TypeScript | Browser-based API playground                           |
+| UI library (planned)        | Ant Design              | Frontend components                                    |
+| Session store (planned)     | Redis                   | Server-side session storage                            |
+| Identity provider (planned) | Okta                    | Identity and authentication integration                |
+| Containerization (planned)  | Docker, Docker Compose  | Local service orchestration                            |
+
+The backend is the source of truth for application data and
+authorization decisions. The planned frontend will act as a client for
+exercising the API.
+
+## Architecture
+
+The backend uses a layered structure to separate HTTP concerns, business
+logic, data access, and validation.
+
+``` mermaid
+flowchart TD
+    Client["API Client<br/>cURL / Postman / Frontend"]
+    Router["FastAPI Router<br/>HTTP endpoints"]
+    Schema["Pydantic Schemas<br/>Request and response validation"]
+    Service["Service Layer<br/>Business rules and transactions"]
+    Dependency["Database Dependency<br/>Request-scoped SQLAlchemy Session"]
+    ORM["SQLAlchemy Models"]
+    DB[("PostgreSQL")]
+
+    Client --> Router
+    Router --> Schema
+    Router --> Service
+    Router --> Dependency
+    Service --> ORM
+    Dependency --> ORM
+    ORM --> DB
+```
+
+### Layer responsibilities
+
+| Layer       | Responsibility                                                       |
+|:------------|:---------------------------------------------------------------------|
+| `api/`      | HTTP endpoints, status codes, parameters, and response handling      |
+| `schemas/`  | Incoming data validation and outgoing response structures            |
+| `services/` | Application operations and business rules                            |
+| `models/`   | SQLAlchemy database models and relationships                         |
+| `db/`       | Database engine, session factory, base model, and request dependency |
+| `core/`     | Application configuration and shared core components                 |
+
+The service layer implements application operations and manages database
+transactions. The API layer translates service outcomes into HTTP
+responses.
+
+## Repository structure
+
+The repository is a monorepo. The backend is implemented first; the
+frontend and supporting infrastructure will be developed as the project
+progresses.
+
+``` text
 secure-api-lab/
 ├── backend/
 │   ├── app/
 │   │   ├── api/
+│   │   │   ├── v1/
+│   │   │   │   └── books.py
+│   │   │   └── responses.py
 │   │   ├── core/
+│   │   │   └── config.py
+│   │   ├── db/
+│   │   │   ├── base.py
+│   │   │   ├── dependencies.py
+│   │   │   └── session.py
 │   │   ├── models/
+│   │   │   └── book.py
+│   │   ├── schemas/
+│   │   │   └── book.py
 │   │   ├── services/
+│   │   │   └── book.py
 │   │   └── main.py
+│   ├── alembic/
+│   │   └── versions/
 │   ├── tests/
-│   ├── requirements.txt
-│   └── pytest.ini
-│
-├── frontend/
-│
-├── specs/
-│   └── books-api.yml
-│
+│   │   ├── conftest.py
+│   │   ├── test_book_schemas.py
+│   │   ├── test_books_api.py
+│   │   └── test_health.py
+│   ├── alembic.ini
+│   ├── pytest.ini
+│   └── requirements.txt
 ├── docs/
-│   ├── books-api-goals-and-design.md
 │   ├── architecture/
 │   ├── decisions/
 │   ├── diagrams/
 │   └── learning/
-│
-├── docker-compose.yml
+├── frontend/
+├── specs/
+│   └── books-api.yml
+├── .venv/                  # Local only; not committed
+├── .env.example
 ├── README.md
 └── LICENSE
 ```
 
-The local Python virtual environment (`.venv`) is maintained at the repository root and is not committed to Git.
+The exact contents of directories will evolve as new milestones are
+implemented. The Python virtual environment is maintained at the
+repository root and should not be committed.
 
-### 5. Directory Responsibilities
+## Prerequisites
 
-| Directory | Responsibility |
-|---|---|
-| `app/` | Main application package |
-| `app/api/` | API routes and endpoint definitions |
-| `app/core/` | Application configuration and security components |
-| `app/models/` | Data models and validation schemas |
-| `app/services/` | Business logic and service implementations |
-| `tests/` | Automated tests |
+| Tool       | Requirement                   | Purpose                   |
+|:-----------|:------------------------------|:--------------------------|
+| Python     | 3.12 or newer                 | Backend development       |
+| PostgreSQL | 15 or newer                   | Local relational database |
+| Git        | Recent stable version         | Version control           |
+| cURL       | Available on the command line | HTTP requests             |
+| Postman    | Optional                      | Manual API testing        |
+| IDE/editor | Optional                      | Python development        |
 
-The structure will evolve as additional security modules are introduced.
+Docker, Node.js, and npm will be needed when the frontend and
+containerized development environment are introduced.
 
-## 6. Development Environment Setup
+## Local setup
 
-We use Python's built-in `venv` module for environment isolation.
+The instructions assume commands are run from the repository root unless
+a step explicitly changes directory.
 
-A virtual environment keeps project dependencies separate from other Python projects on the development machine.
+### 1. Clone the repository
 
-### Step 1: Clone the repository
-
-```bash
+``` bash
 git clone <repository-url>
-
 cd secure-api-lab
 ```
 
-### Step 2: Create a virtual environment
+### 2. Create and activate the Python virtual environment
 
-```bash
+Create the environment at the repository root:
+
+``` bash
 python3.12 -m venv .venv
 ```
 
-### Step 3: Activate the environment
+macOS or Linux:
 
-**macOS / Linux**
-
-```bash
+``` bash
 source .venv/bin/activate
 ```
 
-**Windows PowerShell**
+Windows PowerShell:
 
-```powershell
+``` powershell
 .venv\Scripts\Activate.ps1
 ```
 
-Once activated, the terminal should display the environment name:
+Upgrade pip:
 
-```text
-(.venv)
-```
-
-### Step 4: Upgrade pip
-
-```bash
+``` bash
 python -m pip install --upgrade pip
 ```
 
-### Step 5: Install project dependencies
+### 3. Install backend dependencies
 
-```bash
-pip install -r requirements.txt
+``` bash
+pip install -r backend/requirements.txt
 ```
 
-If setting up the project for the first time and `requirements.txt` is not yet populated, install the packages directly:
+### 4. Create the local PostgreSQL databases
 
-```bash
-pip install fastapi "uvicorn[standard]" pytest httpx
+Using a PostgreSQL administrative account, create a dedicated
+application role and development database. Choose your own local
+password:
+
+``` sql
+CREATE ROLE secure_api_user WITH LOGIN PASSWORD '<choose-a-local-password>';
+CREATE DATABASE secure_api_lab OWNER secure_api_user;
 ```
 
-### Alternative: Conda Environment
+Create a separate database for automated tests:
 
-Developers who prefer Conda can use the following commands instead of `venv`:
-
-```bash
-conda create -n secure-api-lab python=3.12 -y
-
-conda activate secure-api-lab
-
-pip install -r requirements.txt
+``` sql
+CREATE DATABASE secure_api_lab_test OWNER secure_api_user;
 ```
 
-Use either `venv` or Conda for the project environment, not both simultaneously.
+Do not use the development database for tests. The test setup is
+designed to reject database names that do not end in `_test`.
 
-## 7. Dependencies and Packages
+### 5. Configure environment variables
 
-For this learning project, `requirements.txt` currently serves as the dependency snapshot. A dedicated dependency-locking workflow may be introduced later.
+Copy the example environment file into the backend directory:
 
-## Environment Configuration
+``` bash
+cp .env.example backend/.env
+```
 
-The application uses environment variables to manage configuration across development, testing, and production environments.
+Edit `backend/.env`:
 
-Sensitive configuration such as database credentials and authentication secrets must never be hardcoded into application code or committed to version control.
+``` dotenv
+APP_NAME=Secure API Lab
+APP_ENV=development
+DEBUG=true
+DATABASE_URL=postgresql+psycopg://secure_api_user:<URL-ENCODED-PASSWORD>@localhost:5432/secure_api_lab
+LOG_LEVEL=DEBUG
+```
 
-### Backend configuration
+If the password contains characters with special meaning in a URL,
+URL-encode those characters in the connection string. Keep the actual
+password out of source control.
 
-1. Create a local environment file by copying the example:
+See [Environment configuration](#environment-configuration) for
+configuration-file rules.
 
-   ```bash
-   cp .env.example backend/.env
-   ```
+### 6. Apply database migrations
 
-   Run this command from the repository root.
+From the repository root:
 
-2. Update `backend/.env` with your local configuration.
+``` bash
+cd backend
+alembic upgrade head
+```
 
-   Example:
+Check the current migration revision:
 
-   ```dotenv
-   APP_NAME=Secure API Lab
-   APP_ENV=development
-   DEBUG=true
+``` bash
+alembic current
+```
 
-   DATABASE_URL=postgresql+psycopg://<username>:<password>@localhost:5432/secure_api_lab
+The database should report the latest revision as `(head)`.
 
-   LOG_LEVEL=DEBUG
-   ```
+## Environment configuration
 
-3. Ensure that the PostgreSQL database and application user exist before starting the backend.
+The backend reads configuration from environment variables and the local
+backend environment file.
 
-4. Install the required dependencies and run database migrations before launching the application.
+| File or variable    | Purpose                                              | Commit to Git?                      |
+|:--------------------|:-----------------------------------------------------|:------------------------------------|
+| `.env.example`      | Documents configuration keys and safe example values | Yes                                 |
+| `backend/.env`      | Local backend settings and credentials               | No                                  |
+| `DATABASE_URL`      | SQLAlchemy PostgreSQL connection URL                 | No; provide as an environment value |
+| `TEST_DATABASE_URL` | Dedicated PostgreSQL URL used by the test suite      | No; provide as an environment value |
 
-### Environment files
+Keep `.env.example` aligned with the settings required by the
+application, but never put real credentials in it.
 
-| File | Purpose | Committed to Git? |
-|---|---|---|
-| `.env.example` | Documents required environment variables and example values | Yes |
-| `backend/.env` | Local backend configuration and credentials | No |
-| `frontend/.env.local` | Local frontend configuration | No |
+### Configuration guidelines
 
-### Security guidelines
+- Never commit passwords, API keys, signing keys, or other secrets.
+- Use separate databases and credentials for development and testing.
+- Use an appropriate secrets-management service for deployed
+  environments.
+- Do not expose backend secrets through frontend environment variables.
+- Rotate a credential if it is accidentally exposed. Removing it from
+  the latest commit does not remove it from Git history.
 
-- Never commit `.env` files, database passwords, API keys, JWT signing keys, or other credentials.
-- Keep `.env.example` updated whenever new configuration variables are introduced.
-- Use separate configuration and credentials for development, testing, staging, and production.
-- Production secrets must be supplied through an appropriate secrets-management mechanism rather than committed environment files.
-- Never expose sensitive backend configuration through frontend environment variables.
-- If a credential is accidentally committed or exposed, rotate it immediately. Removing it from the latest commit does not necessarily remove it from Git history.
+## Database migrations
 
-## 7. Running the Application
+Alembic manages database schema changes. Run these commands from
+`backend/`:
 
-Ensure the virtual environment is activated.
+``` bash
+# Apply all pending migrations
+alembic upgrade head
 
-From the `backend/` directory, run:
+# Show the current database revision
+alembic current
 
-```bash
+# Display migration history
+alembic history
+
+# Generate a migration after changing SQLAlchemy models
+alembic revision --autogenerate -m "describe the schema change"
+
+# Roll back one migration
+alembic downgrade -1
+```
+
+Review autogenerated migration files before applying them.
+Autogeneration is a starting point, not a substitute for checking the
+operations and their impact.
+
+Commit migration files to version control alongside the model changes
+they represent. Do not edit an already-applied migration to change the
+schema; create a new migration instead.
+
+## Running the backend
+
+After activating the virtual environment and applying migrations, start
+the development server from `backend/`:
+
+``` bash
 uvicorn app.main:app --reload
 ```
 
-The application will start at:
+The API will be available at:
 
-```text
-http://127.0.0.1:8000
-```
+- Base URL: `http://127.0.0.1:8000`
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- ReDoc: `http://127.0.0.1:8000/redoc`
+- OpenAPI JSON: `http://127.0.0.1:8000/openapi.json`
 
-The `--reload` option automatically restarts the development server when application files change.
+The `--reload` option is intended for local development.
 
-### Available Endpoints
+### Basic checks
 
-The initial application exposes the following endpoints:
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/` | Application welcome message |
-| GET | `/health` | Application health check |
-| GET | `/docs` | Interactive Swagger UI documentation |
-| GET | `/openapi.json` | OpenAPI specification |
-
-### Test the application
-
-Using curl:
-
-```bash
+``` bash
 curl -i http://127.0.0.1:8000/
-```
-
-Health check:
-
-```bash
 curl -i http://127.0.0.1:8000/health
 ```
 
-Expected response:
+The health endpoint currently reports the application’s health response.
+Do not treat it as a comprehensive dependency-readiness check unless
+database connectivity is explicitly included in its implementation.
 
-```json
+## API reference
+
+All Books API routes are versioned under `/api/v1`.
+
+### Endpoints
+
+| Method   | Endpoint                  | Description                            | Success response |
+|:---------|:--------------------------|:---------------------------------------|:-----------------|
+| `POST`   | `/api/v1/books`           | Create a book                          | `201 Created`    |
+| `GET`    | `/api/v1/books`           | List books with pagination and filters | `200 OK`         |
+| `GET`    | `/api/v1/books/{book_id}` | Retrieve a book by UUID                | `200 OK`         |
+| `PATCH`  | `/api/v1/books/{book_id}` | Partially update a book                | `200 OK`         |
+| `DELETE` | `/api/v1/books/{book_id}` | Delete a book                          | `204 No Content` |
+
+The API does not currently implement `PUT`.
+
+### Create a book
+
+``` bash
+curl -i -X POST http://127.0.0.1:8000/api/v1/books \
+  -H "Content-Type: application/json" \
+  -d '{
+    "isbn": "9780132350884",
+    "title": "Clean Code",
+    "authors": ["Robert C. Martin"],
+    "publisher": "Prentice Hall",
+    "publication_date": "2008-08-01"
+  }'
+```
+
+ISBN is optional. When supplied, the API accepts a valid ISBN-10 or
+ISBN-13, validates its checksum, and removes hyphens and whitespace
+before storage.
+
+### List books
+
+``` bash
+curl -i "http://127.0.0.1:8000/api/v1/books?page=1&page_size=20"
+```
+
+Optional filters:
+
+``` bash
+# Search title or ISBN
+curl -i "http://127.0.0.1:8000/api/v1/books?search=Clean%20Code"
+
+# Partial author-name match
+curl -i "http://127.0.0.1:8000/api/v1/books?author=Robert"
+
+# Combine filters and pagination
+curl -i "http://127.0.0.1:8000/api/v1/books?page=1&page_size=10&search=Clean&author=Martin"
+```
+
+| Parameter   | Default | Constraints | Description                          |
+|:------------|--------:|:------------|:-------------------------------------|
+| `page`      |     `1` | Minimum `1` | Page number; starts at 1             |
+| `page_size` |    `20` | `1`–`100`   | Number of books per page             |
+| `search`    |    None | Optional    | Searches book title and ISBN         |
+| `author`    |    None | Optional    | Filters by partial author-name match |
+
+An empty result set is returned as `200 OK` with an empty `items` array.
+
+### Retrieve a book
+
+``` bash
+curl -i http://127.0.0.1:8000/api/v1/books/<book-uuid>
+```
+
+### Partially update a book
+
+Only include fields that should change:
+
+``` bash
+curl -i -X PATCH http://127.0.0.1:8000/api/v1/books/<book-uuid> \
+  -H "Content-Type: application/json" \
+  -d '{
+    "publisher": "Updated Publisher"
+  }'
+```
+
+The update schema distinguishes omitted fields from explicitly supplied
+nullable values:
+
+- Omitted fields remain unchanged.
+- `isbn`, `publisher`, and `publication_date` can be set to `null`.
+- `title` and `authors` cannot be set to `null`.
+- `authors` must contain at least one valid author name when supplied.
+
+### Delete a book
+
+``` bash
+curl -i -X DELETE http://127.0.0.1:8000/api/v1/books/<book-uuid>
+```
+
+A successful deletion returns `204 No Content` with no response body.
+Associated author rows are deleted through the database foreign-key
+cascade.
+
+### Error responses
+
+| Status                     | Meaning                               | Example scenario                                          |
+|:---------------------------|:--------------------------------------|:----------------------------------------------------------|
+| `404 Not Found`            | Requested book does not exist         | Unknown book UUID                                         |
+| `409 Conflict`             | Resource conflicts with existing data | ISBN already belongs to another book                      |
+| `422 Unprocessable Entity` | Request validation failed             | Invalid ISBN, malformed UUID, or invalid pagination value |
+
+Application error responses use this shape:
+
+``` json
 {
-  "status": "healthy",
-  "application": "Secure API Lab",
-  "version": "0.1.0"
+  "detail": "Book not found."
 }
 ```
 
-The interactive API documentation is available at:
+FastAPI request-validation errors use its standard validation-error
+response structure.
 
-http://127.0.0.1:8000/docs
+## Testing
 
-## 8. Testing
+The backend uses pytest and FastAPI’s test client. Tests override the
+normal database dependency and use a separate PostgreSQL test database.
 
-The project uses pytest for automated testing.
+### Configure the test database
 
-Tests are maintained in the `tests/` directory.
+The test suite requires `TEST_DATABASE_URL` and checks that the database
+name ends in `_test`.
 
-### Running tests
+Set it in your shell before running tests:
 
-From the project root:
-
-```bash
-python -m pytest -v
+``` bash
+export TEST_DATABASE_URL='postgresql+psycopg://secure_api_user:<URL-ENCODED-PASSWORD>@localhost:5432/secure_api_lab_test'
 ```
 
-The `-v` option displays individual test results.
+Use a properly URL-encoded password. Do not commit this value.
 
-### Pytest Configuration
+### Run the test suite
 
-The project uses `pytest.ini`:
+From the repository root:
 
-```ini
-[pytest]
-testpaths = tests
-pythonpath = .
+``` bash
+python -m pytest backend/tests -v
 ```
 
-This configuration:
+### Test database behaviour
 
-- Specifies the directory containing tests.
-- Adds the project root to Python's import path.
-- Allows test files to import application modules using imports such as:
+The test fixtures isolate individual test cases using database
+transactions. The fixture creates the required tables for the test
+session, rolls back test data, and removes the test tables when the test
+session finishes.
 
-```python
-from app.main import app
-```
+**Important:** The test fixture is destructive to the schema in the
+configured test database because it creates and drops tables. Only point
+`TEST_DATABASE_URL` at a dedicated disposable database whose name ends
+in `_test`. Never point it at the development or production database.
 
-### Development vs Production
+## Development conventions
 
-This repository initially runs in a local development environment.
+- Keep HTTP routing and response translation in the API layer.
+- Keep business operations and transaction handling in the service
+  layer.
+- Use Pydantic schemas for request validation and response
+  serialization.
+- Use SQLAlchemy models to represent persisted data and relationships.
+- Manage schema changes through Alembic migrations.
+- Add tests for new behaviour, validation rules, and error cases.
+- Keep local credentials out of Git.
+- Review generated OpenAPI output when endpoint contracts change.
+- Prefer small, incremental changes that can be tested before moving to
+  the next topic.
 
-The current setup does not represent a production-ready deployment.
+## Planned learning areas
 
-Production considerations such as HTTPS termination, secret management, hardened server configuration, logging, monitoring, rate limiting, and deployment packaging will be introduced as the project evolves.
+The following are learning goals, not claims that these features are
+already implemented.
 
-## 10. Books API
+| Area                         | Planned topics                                                                |
+|:-----------------------------|:------------------------------------------------------------------------------|
+| Authentication fundamentals  | Identity, credentials, authentication factors, and trust boundaries           |
+| Basic Authentication         | HTTP Basic, password hashing, and transport security                          |
+| Session-based authentication | Cookies, server-side sessions, CSRF, fixation, and hijacking                  |
+| Authorization                | RBAC, permissions, ACL, ABAC, and ReBAC                                       |
+| Token-based authentication   | JWT structure, signing, expiry, refresh, revocation, and replay risks         |
+| OAuth 2.0                    | Roles, grants, scopes, authorization flows, and client security               |
+| OpenID Connect               | Identity layer, ID tokens, claims, and discovery                              |
+| MFA                          | Factors, enrollment, verification, and recovery                               |
+| HMAC                         | Message authentication, canonicalization, timestamps, and replay prevention   |
+| API hardening                | Threat modelling, OWASP API Security risks, rate limiting, and input controls |
+| Frontend playground          | React, Vite, TypeScript, and Ant Design                                       |
+| Engineering and operations   | Docker, CI/CD, logging, monitoring, and deployment                            |
 
-The Books API is the central application used throughout the learning program.
+## Security notes
 
-The initial implementation provides book management operations:
+This is a learning and experimentation project. The current Books API is
+an unauthenticated development baseline and must not be exposed as a
+production service.
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/v1/books` | List and search books |
-| POST | `/api/v1/books` | Create a book |
-| GET | `/api/v1/books/{book_id}` | Retrieve a book |
-| PUT | `/api/v1/books/{book_id}` | Replace a book |
-| PATCH | `/api/v1/books/{book_id}` | Partially update a book |
-| DELETE | `/api/v1/books/{book_id}` | Delete a book |
+Before production use, the application would need a security review and
+controls appropriate to its deployment context, including:
 
-The initial implementation will be an unauthenticated baseline. Security mechanisms and authorization policies will be introduced incrementally.
+- Authentication and authorization.
+- HTTPS and secure transport configuration.
+- Secret management and credential rotation.
+- Request size limits, rate limiting, and abuse protection.
+- Secure logging that avoids leaking credentials or sensitive data.
+- Database access controls, backups, and operational monitoring.
+- Production server configuration and deployment hardening.
+- Security testing and dependency review.
 
-Refer to:
-
-- `specs/books-api.yml` — OpenAPI contract.
-- `docs/books-api-goals-and-design.md` — Goals, capabilities, personas, roles, and authorization design.
-
----
+------------------------------------------------------------------------
 
 **Project:** Secure API Lab  
-**Primary Language:** Python  
-**Framework:** FastAPI  
-**Purpose:** Hands-on REST API security learning and experimentation
+**Primary language:** Python  
+**Backend framework:** FastAPI  
+**Database:** PostgreSQL  
+**Purpose:** Practical learning in REST API design, security, and
+software architecture
 
-*This README is an evolving document and will be updated as the project develops.*
+This README will evolve as additional project capabilities are
+implemented.
