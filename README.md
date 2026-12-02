@@ -80,7 +80,7 @@ dependencies or implemented features.
 | UI components     | Ant Design              | Frontend interface                      |
 | Session storage   | Redis                   | Server-side sessions                    |
 | Identity provider | Okta                    | Identity and authentication integration |
-| Containerization  | Docker, Docker Compose  | Local service orchestration             |
+| Containerization  | Docker, Docker Compose  | Run the FastAPI backend and PostgreSQL locally           |
 
 ## 🏗️ Architecture Overview
 
@@ -132,7 +132,13 @@ the project progresses.
 
 ``` text
 secure-api-lab/
+├── docker/
+│   └── postgres/
+│       └── init/
+│           └── 01-create-test-db.sql
 ├── backend/
+│   ├── .dockerignore
+│   └── Dockerfile
 │   ├── app/
 │   │   ├── api/             # HTTP routes and response definitions
 │   │   ├── core/            # Application configuration
@@ -158,6 +164,9 @@ secure-api-lab/
 │   └── README.md            # Documentation index
 ├── frontend/                # Planned frontend application
 ├── specs/                   # API specifications
+├── docker-compose.yml
+├── .env.docker.example
+├── README-Docker-Setup.md
 ├── .env.example
 ├── README.md
 └── LICENSE
@@ -170,118 +179,173 @@ secure-api-lab/
 
 ## 🚀 Getting Started
 
+The recommended way to run Secure API Lab locally is through **Docker Compose**. Docker manages the backend and PostgreSQL database, providing a consistent development environment without requiring a locally installed Python environment or PostgreSQL server.
+
 ### Prerequisites
 
-| Requirement | Version / notes                  |
-|-------------|----------------------------------|
-| Python      | 3.12 or newer                    |
-| PostgreSQL  | 15 or newer                      |
-| Git         | Recent stable version            |
-| cURL        | Available on the command line    |
-| Postman     | Optional, for manual API testing |
+Ensure the following tools are installed:
+
+| Requirement | Purpose |
+|---|---|
+| Git | Clone and manage the repository |
+| Docker Desktop or Docker Engine | Build and run containers |
+| Docker Compose V2 | Orchestrate the application services |
+| cURL | Test API endpoints |
+| Postman | Optional API testing client |
+| DBeaver | Optional database inspection tool |
+
+Python and PostgreSQL do not need to be installed on the host machine to run the Docker-based environment.
 
 ### 1. Clone the repository
 
-``` bash
+```bash
 git clone <repository-url>
 cd secure-api-lab
 ```
 
-### 2. Create and activate a virtual environment
+### 2. Configure Docker environment variables
 
-The project uses a virtual environment at the repository root.
+Create your local Docker environment file using the example:
 
-``` bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
+```bash
+cp .env.docker.example .env.docker
 ```
 
-On Windows PowerShell:
+Generate local credentials:
 
-``` powershell
-.venv\Scripts\Activate.ps1
+```bash
+# Generate a URL-safe PostgreSQL password.
+openssl rand -hex 24
+
+# Generate an application signing secret.
+openssl rand -hex 32
 ```
 
-### 3. Install backend dependencies
+Update `.env.docker` with the generated values:
 
-``` bash
-pip install -r backend/requirements.txt
+- `POSTGRES_PASSWORD`: generated PostgreSQL password.
+- `JWT_SECRET_KEY`: generated application signing secret.
+
+Keep `.env.docker` out of version control. It contains local credentials and must never be committed.
+
+### 3. Build and start the containers
+
+Validate the Docker Compose configuration:
+
+```bash
+docker compose --env-file .env.docker config
 ```
 
-### 4. Create the PostgreSQL databases
+Build the backend image and start the application:
 
-Using a PostgreSQL administrative account, create a dedicated
-application role and development database. Choose your own local
-password.
-
-``` sql
-CREATE ROLE secure_api_user WITH LOGIN PASSWORD '<choose-a-local-password>';
-CREATE DATABASE secure_api_lab OWNER secure_api_user;
-CREATE DATABASE secure_api_lab_test OWNER secure_api_user;
+```bash
+docker compose --env-file .env.docker up --build -d
 ```
 
-Keep the development and test databases separate. The automated test
-setup is designed to reject database names that do not end in `_test`.
+Check the running services:
 
-### 5. Configure environment variables
-
-Copy the example file into the backend directory:
-
-``` bash
-cp .env.example backend/.env
+```bash
+docker compose --env-file .env.docker ps
 ```
 
-Update `backend/.env` with your local settings:
+The current Docker environment consists of:
 
-``` dotenv
-APP_NAME=Secure API Lab
-APP_ENV=development
-DEBUG=true
-DATABASE_URL=postgresql+psycopg://secure_api_user:<URL-ENCODED-PASSWORD>@localhost:5432/secure_api_lab
-LOG_LEVEL=DEBUG
+| Service | Purpose |
+|---|---|
+| `backend` | FastAPI application |
+| `db` | PostgreSQL database |
+
+The frontend application and Redis will be introduced in later milestones.
+
+### 4. Apply database migrations
+
+Apply the existing Alembic migrations to initialize the database schema:
+
+```bash
+docker compose --env-file .env.docker exec backend alembic upgrade head
 ```
 
-URL-encode special characters in the database password when placing it
-in the connection URL. Keep real credentials out of source control.
+Verify the current migration revision:
 
-### 6. Apply database migrations
-
-``` bash
-cd backend
-alembic upgrade head
+```bash
+docker compose --env-file .env.docker exec backend alembic current
 ```
 
-Check the applied revision:
+### 5. Access the application
 
-``` bash
-alembic current
+Once the containers are running, the API is available at:
+
+| Resource | URL |
+|---|---|
+| API base URL | http://localhost:8000 |
+| Swagger UI | http://localhost:8000/docs |
+| ReDoc | http://localhost:8000/redoc |
+| OpenAPI specification | http://localhost:8000/openapi.json |
+
+Verify the application:
+
+```bash
+# Check the health endpoint.
+curl -i http://localhost:8000/health
+
+# Retrieve the books collection.
+curl -i http://localhost:8000/api/v1/books
 ```
 
-### 7. Start the development server
+You can also use Swagger UI or Postman to explore and test the Books API.
 
-From the `backend/` directory:
+### 6. Connect to PostgreSQL using DBeaver (Optional)
 
-``` bash
-uvicorn app.main:app --reload
+The Docker-managed PostgreSQL database is exposed on host port `5433`.
+
+Use the following connection details in DBeaver:
+
+| Setting | Value |
+|---|---|
+| Host | `localhost` |
+| Port | `5433` |
+| Database | `secure_api_lab` |
+| Username | `secure_api_user` |
+| Password | Value configured in `.env.docker` |
+
+The Docker database runs separately from any PostgreSQL installation already present on your machine. The existing host PostgreSQL service on port `5432` remains untouched.
+
+### 7. Run automated tests
+
+The Docker environment provides a dedicated test database named `secure_api_lab_test`.
+
+Run the backend test suite:
+
+```bash
+docker compose --env-file .env.docker exec backend pytest -v
 ```
 
-The API will be available at:
+**Important:** The test fixtures create and drop tables in the configured test database. Never point `TEST_DATABASE_URL` at the development or production database.
 
-| Resource     | URL                                  |
-|--------------|--------------------------------------|
-| API base     | `http://127.0.0.1:8000`              |
-| Swagger UI   | `http://127.0.0.1:8000/docs`         |
-| ReDoc        | `http://127.0.0.1:8000/redoc`        |
-| OpenAPI JSON | `http://127.0.0.1:8000/openapi.json` |
+### 8. Useful Docker commands
 
-Try the basic endpoints:
+All commands below should be executed from the repository root.
 
-``` bash
-curl -i http://127.0.0.1:8000/
-curl -i http://127.0.0.1:8000/health
+```bash
+# View running services.
+docker compose --env-file .env.docker ps
+
+# Follow application logs.
+docker compose --env-file .env.docker logs -f backend
+
+# Follow PostgreSQL logs.
+docker compose --env-file .env.docker logs -f db
+
+# Stop containers while preserving database data.
+docker compose --env-file .env.docker down
+
+# Start the existing environment again.
+docker compose --env-file .env.docker up -d
 ```
 
+**Database persistence warning:** Docker PostgreSQL data is stored in a named volume. Running `docker compose down` preserves this data. Running `docker compose down -v` deletes the volume and its database contents. Do not use `-v` unless you intentionally want to destroy the Docker database environment.
+
+For the complete Docker setup instructions, architecture, design decisions, troubleshooting and known issues, see the **[Docker Development Guide](README-Docker-Setup.md)**.
 ## 📡 API at a Glance
 
 All Books API endpoints are versioned under `/api/v1`.
@@ -336,6 +400,7 @@ available guides.
 | [🧭 Architecture Decision Records](docs/decisions/README.md)                     | Why key design and implementation decisions were made              |
 | [📊 Diagram Sources](docs/diagrams/)                                             | Mermaid architecture, flow, and data-model diagrams                |
 | [📚 Documentation Index](docs/README.md)                                         | Complete documentation catalogue                                   |
+| [🐳 Docker Development Guide](README-Docker-Setup.md) | Container setup, service architecture, design decisions, commands, DBeaver, tests, troubleshooting and known issues |
 
 ## 🧭 Project Roadmap
 
