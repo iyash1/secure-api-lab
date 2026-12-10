@@ -76,11 +76,11 @@ dependencies or implemented features.
 
 | Area              | Planned technology      | Intended use                            |
 |-------------------|-------------------------|-----------------------------------------|
-| Frontend          | React, Vite, TypeScript | Browser-based API playground            |
-| UI components     | Ant Design              | Frontend interface                      |
-| Session storage   | Redis                   | Server-side sessions                    |
-| Identity provider | Okta                    | Identity and authentication integration |
-| Containerization  | Docker, Docker Compose  | Run the FastAPI backend and PostgreSQL locally           |
+| Frontend          | React 19, Vite, TypeScript | Browser-based Books API interface       |
+| UI components     | Ant Design 6               | Frontend interface                      |
+| Containerization  | Docker, Docker Compose     | Run frontend, backend, and PostgreSQL locally |
+| Session storage   | Redis                      | Planned: server-side sessions            |
+| Identity provider | Okta                       | Planned: identity and authentication integration |
 
 ## 🏗️ Architecture Overview
 
@@ -116,8 +116,9 @@ flowchart TD
 | `core/`     | Application configuration and shared core components                 |
 
 The backend is the source of truth for application data and, as security
-features are introduced, authorization decisions. The frontend will act
-as a client rather than implementing security rules itself.
+features are introduced, authorization decisions. The React frontend is a
+client of the API; it does not implement security rules or make
+authorization decisions.
 
 For the detailed architecture and request lifecycle, see the
 [Architecture documentation](docs/architecture/overview.md) and
@@ -126,9 +127,8 @@ lifecycle](docs/architecture/request-response-lifecycle.md).
 
 ## 📁 Repository Overview
 
-This repository is organized as a monorepo. Backend development comes
-first; the frontend and supporting infrastructure will be introduced as
-the project progresses.
+This repository is organized as a monorepo containing the React frontend,
+FastAPI backend, PostgreSQL setup, and project documentation.
 
 ``` text
 secure-api-lab/
@@ -138,7 +138,9 @@ secure-api-lab/
 │           └── 01-create-test-db.sql
 ├── backend/
 │   ├── .dockerignore
-│   └── Dockerfile
+│   ├── Dockerfile
+│   ├── scripts/
+│   │   └── seed.py            # Explicit development sample-data loader
 │   ├── app/
 │   │   ├── api/             # HTTP routes and response definitions
 │   │   ├── core/            # Application configuration
@@ -162,7 +164,12 @@ secure-api-lab/
 │   ├── database-migrations.md
 │   ├── testing-guide.md
 │   └── README.md            # Documentation index
-├── frontend/                # Planned frontend application
+├── frontend/
+│   ├── .dockerignore
+│   ├── Dockerfile
+│   ├── src/                   # React application, pages, components, API client
+│   ├── package.json
+│   └── vite.config.ts
 ├── specs/                   # API specifications
 ├── docker-compose.yml
 ├── .env.docker.example
@@ -248,14 +255,15 @@ Check the running services:
 docker compose --env-file .env.docker ps
 ```
 
-The current Docker environment consists of:
+The Docker Compose development environment consists of:
 
-| Service | Purpose |
-|---|---|
-| `backend` | FastAPI application |
-| `db` | PostgreSQL database |
+| Service | Purpose | Host URL / Port |
+|---|---|---|
+| `frontend` | React + Vite development server | http://localhost:5173 |
+| `backend` | FastAPI application | http://localhost:8000 |
+| `db` | PostgreSQL database | `localhost:5433` |
 
-The frontend application and Redis will be introduced in later milestones.
+Redis remains deferred until it is needed for session-based authentication.
 
 ### 4. Apply database migrations
 
@@ -271,12 +279,23 @@ Verify the current migration revision:
 docker compose --env-file .env.docker exec backend alembic current
 ```
 
-### 5. Access the application
+### 5. Load development sample data (optional)
 
-Once the containers are running, the API is available at:
+The seed script inserts sample books into the development database. It is
+not run automatically when containers start.
+
+```bash
+docker compose --env-file .env.docker exec backend python -u -m scripts.seed
+```
+
+The script skips supplied sample records that already exist, so it can be
+run again without repeatedly inserting those records.
+
+### 6. Access the application
 
 | Resource | URL |
 |---|---|
+| Frontend | http://localhost:5173 |
 | API base URL | http://localhost:8000 |
 | Swagger UI | http://localhost:8000/docs |
 | ReDoc | http://localhost:8000/redoc |
@@ -294,7 +313,7 @@ curl -i http://localhost:8000/api/v1/books
 
 You can also use Swagger UI or Postman to explore and test the Books API.
 
-### 6. Connect to PostgreSQL using DBeaver (Optional)
+### 7. Connect to PostgreSQL using DBeaver (Optional)
 
 The Docker-managed PostgreSQL database is exposed on host port `5433`.
 
@@ -310,7 +329,7 @@ Use the following connection details in DBeaver:
 
 The Docker database runs separately from any PostgreSQL installation already present on your machine. The existing host PostgreSQL service on port `5432` remains untouched.
 
-### 7. Run automated tests
+### 8. Run automated tests
 
 The Docker environment provides a dedicated test database named `secure_api_lab_test`.
 
@@ -322,7 +341,7 @@ docker compose --env-file .env.docker exec backend pytest -v
 
 **Important:** The test fixtures create and drop tables in the configured test database. Never point `TEST_DATABASE_URL` at the development or production database.
 
-### 8. Useful Docker commands
+### 9. Useful Docker commands
 
 All commands below should be executed from the repository root.
 
@@ -330,17 +349,28 @@ All commands below should be executed from the repository root.
 # View running services.
 docker compose --env-file .env.docker ps
 
-# Follow application logs.
-docker compose --env-file .env.docker logs -f backend
+# Follow logs from all services.
+docker compose --env-file .env.docker logs -f
 
-# Follow PostgreSQL logs.
+# Follow logs for one service.
+docker compose --env-file .env.docker logs -f frontend
+docker compose --env-file .env.docker logs -f backend
 docker compose --env-file .env.docker logs -f db
+
+# Show the most recent 100 backend log lines.
+docker compose --env-file .env.docker logs --tail=100 backend
 
 # Stop containers while preserving database data.
 docker compose --env-file .env.docker down
 
 # Start the existing environment again.
 docker compose --env-file .env.docker up -d
+
+# Rebuild images after changing a Dockerfile or dependencies.
+docker compose --env-file .env.docker up --build -d
+
+# Restart one service.
+docker compose --env-file .env.docker restart backend
 ```
 
 **Database persistence warning:** Docker PostgreSQL data is stored in a named volume. Running `docker compose down` preserves this data. Running `docker compose down -v` deletes the volume and its database contents. Do not use `-v` unless you intentionally want to destroy the Docker database environment.

@@ -1,19 +1,18 @@
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
 
-// https://vite.dev/config/
+// Vite configuration for the React application.
 export default defineConfig({
-  // devtools: {
-  //   // Remove this `apply` property to enable devtools for build as well
-  //   apply: "serve",
-  // },
   plugins: [react()],
 
-  // Forward API requests to the FastAPI backend.
   server: {
+    // Expose Vite outside the frontend container.
+    host: "0.0.0.0",
+
+    // Forward API requests to the backend Compose service.
     proxy: {
       "/api": {
-        target: "http://localhost:8000",
+        target: "http://backend:8000",
         changeOrigin: true,
       },
     },

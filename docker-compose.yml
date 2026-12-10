@@ -59,6 +59,23 @@ services:
       - "8000"
       - --reload
 
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: secure-api-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    volumes:
+      # Mount source code for development and hot reload.
+      - ./frontend:/app
+
+      # Keep container-installed dependencies separate from host files.
+      - /app/node_modules
+    depends_on:
+      - backend
+
 volumes:
   # Named volume keeps database contents outside the container lifecycle.
   postgres_data:
