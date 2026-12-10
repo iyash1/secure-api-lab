@@ -1,0 +1,26 @@
+
+# Exclude Python virtual environments.
+.venv/
+venv/
+
+# Exclude Python cache and compiled files.
+__pycache__/
+*.py[cod]
+
+# Exclude test and tooling caches.
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Exclude environment files and secrets.
+.env
+.env.*
+
+# Keep the example environment file if one exists.
+!.env.example
+
+# Exclude Git and editor configuration.
+.git/
+.DS_Store
+.vscode/
+.idea/

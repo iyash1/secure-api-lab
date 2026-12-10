@@ -1,0 +1,18 @@
+erDiagram
+    BOOKS ||--o{ BOOK_AUTHORS : has
+
+    BOOKS {
+        UUID id PK
+        VARCHAR isbn UK "nullable"
+        VARCHAR title
+        VARCHAR publisher "nullable"
+        DATE publication_date "nullable"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+
+    BOOK_AUTHORS {
+        UUID book_id PK, FK
+        INTEGER position PK
+        VARCHAR name
+    }

@@ -1,0 +1,18 @@
+flowchart TB
+    Client["HTTP client<br/>curl / Postman / future UI"]
+    API["FastAPI API layer<br/>routes and HTTP mapping"]
+    Schema["Pydantic schemas<br/>input and output validation"]
+    Service["Book service layer<br/>use cases and transactions"]
+    Dependency["get_db dependency"]
+    Session["SQLAlchemy Session"]
+    Engine["SQLAlchemy Engine / pool"]
+    DB[("PostgreSQL")]
+
+    Client --> API
+    API --> Schema
+    API --> Service
+    API --> Dependency
+    Dependency --> Session
+    Service --> Session
+    Session --> Engine
+    Engine --> DB

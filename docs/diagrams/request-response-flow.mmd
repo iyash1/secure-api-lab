@@ -1,0 +1,27 @@
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant F as FastAPI
+    participant V as Pydantic
+    participant D as get_db
+    participant R as Route
+    participant S as Service
+    participant DB as PostgreSQL
+
+    C->>F: HTTP request
+    F->>V: Validate inputs
+    alt Invalid input
+        V-->>F: Validation errors
+        F-->>C: 422 response
+    else Valid input
+        F->>D: Resolve dependency
+        D-->>R: Inject SQLAlchemy Session
+        R->>S: Invoke use case
+        S->>DB: Execute SQL
+        DB-->>S: Result
+        S-->>R: ORM object or domain error
+        R-->>F: Response model / HTTP error
+        F-->>C: HTTP response
+        F->>D: Dependency cleanup
+        D-->>DB: Close session
+    end

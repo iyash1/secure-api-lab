@@ -1,0 +1,29 @@
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant R as POST /api/v1/books
+    participant P as BookCreate
+    participant S as create_book service
+    participant DB as PostgreSQL
+
+    C->>R: POST JSON payload
+    R->>P: Validate title, authors and ISBN
+    alt Invalid payload
+        P-->>C: 422 Validation Error
+    else Valid payload
+        P-->>R: BookCreate object
+        R->>S: create_book(db, payload)
+        S->>DB: Check existing ISBN
+        alt ISBN already exists
+            DB-->>S: Existing record
+            S-->>R: DuplicateISBNError
+            R-->>C: 409 Conflict
+        else ISBN available
+            S->>DB: INSERT book and authors
+            DB-->>S: Commit successful
+            S->>DB: Refresh book
+            DB-->>S: Persisted record
+            S-->>R: Book ORM object
+            R-->>C: 201 Created + BookResponse
+        end
+    end

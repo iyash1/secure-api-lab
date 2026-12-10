@@ -1,0 +1,81 @@
+services:
+  db:
+    image: postgres:15
+    container_name: secure-api-db
+    restart: unless-stopped
+    environment:
+      # These values come from the root .env.docker file.
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env.docker}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env.docker}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.docker}
+    ports:
+      # Keep the existing host PostgreSQL on 5432 untouched.
+      - "5433:5432"
+    volumes:
+      # Database files survive container recreation.
+      - postgres_data:/var/lib/postgresql/data
+      # This script runs only when PostgreSQL initializes an empty volume.
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # The backend starts only after PostgreSQL accepts connections.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: secure-api-backend
+    restart: unless-stopped
+    environment:
+      # Bind to all container interfaces so the host can reach port 8000.
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+      APP_NAME: ${APP_NAME:-Secure API Lab}
+      APP_ENV: ${APP_ENV:-development}
+      DEBUG: ${DEBUG:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-DEBUG}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      # Tests use a separate database; never point this at the development DB.
+      TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}_test
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env.docker}
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount source for live reload during local development.
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      # --reload is for local development, not production deployment.
+      - uvicorn
+      - app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: secure-api-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    volumes:
+      # Mount source code for development and hot reload.
+      - ./frontend:/app
+
+      # Keep container-installed dependencies separate from host files.
+      - /app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  # Named volume keeps database contents outside the container lifecycle.
+  postgres_data:

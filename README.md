@@ -1,363 +1,497 @@
-# Secure API Lab
+<div align="center">
 
-A hands-on learning project for understanding, designing, building, testing, and securing REST APIs.
+# 🔐 Secure API Lab
 
-The project uses a Books API as its core application. We progressively introduce API design, authentication, session management, authorization, token security, and other API security mechanisms using practical implementations.
+### Learn API security by building a real application.
 
-## 1. Objectives
+A hands-on learning project for designing, building, testing, and
+progressively securing REST APIs with **Python, FastAPI, and
+PostgreSQL**.
 
-- Design and implement APIs using Python and FastAPI.
-- Learn session-based and token-based authentication.
-- Implement Role-Based Access Control (RBAC) and explore other authorization models.
-- Understand OAuth 2.0, OpenID Connect, MFA, JWT, and HMAC.
-- Build a browser-based UI to exercise API functionality and security scenarios.
-- Test APIs using Postman, curl, pytest, and HTTPX.
-- Run the frontend and backend in separate Docker containers.
-- Develop practical API security and software architecture skills.
-- Maintain technical notes and implementation history for future reference and interview preparation.
+[🚀 Getting Started](#-getting-started) · [📚
+Documentation](#-documentation) · [🧭 Project
+Roadmap](#-project-roadmap)
 
-## 2. Project Architecture
+</div>
 
-The project is organized as a monorepo containing independently developed frontend and backend applications.
+------------------------------------------------------------------------
 
-| Component | Technology | Responsibility |
-|---|---|---|
-| Frontend | React, Vite, TypeScript | Browser-based application and security playground |
-| UI components | Ant Design | Frontend component library |
-| Backend | Python, FastAPI | REST API and security implementation |
-| API specification | OpenAPI 3.1 | API contract |
-| API testing | Postman, curl | Manual API testing |
-| Automated testing | pytest, HTTPX | Backend and API tests |
-| Containers | Docker, Docker Compose | Local application orchestration |
-| Database | In-memory initially; PostgreSQL later | Application persistence |
-| Session storage | Redis, when introduced | Server-side session management |
-| Identity provider | Okta, when introduced | Identity and authentication integration |
+## 🎯 About the Project
 
-## 3. Prerequisites
+**Secure API Lab** is a practical environment for learning modern REST
+API design, application architecture, and API security.
 
-Ensure the following tools are installed before setting up the project locally.
+The project uses a **Books API** as its working application. We start
+with a functional, database-backed API and progressively introduce
+security capabilities such as authentication, authorization, session
+management, and token-based access.
 
-| Tool | Purpose | Requirement |
-|---|---|---|
-| Python | Backend development | Python 3.12+ |
-| PostgreSQL | Relational database | PostgreSQL 16+ |
-| Node.js | Frontend development | Node.js 22 LTS+ |
-| npm | Frontend package management | Bundled with Node.js |
-| Git | Version control | Latest stable version |
-| Docker | Containerization | Latest stable version |
-| Docker Compose | Multi-container orchestration | V2 |
-| Postman | API development and testing | Latest version |
-| cURL | HTTP requests and API testing | Available on command line |
+The goal is not just to make endpoints work. It is to understand the
+design decisions, implementation details, security trade-offs, and
+engineering practices behind a production-minded API.
 
-### Recommended development tools
+> ⚠️ **Current milestone — Books API foundation**
+>
+> The Books API currently provides unauthenticated book-management
+> endpoints. Authentication and authorization are planned learning
+> milestones; they are **not implemented yet**. Do not expose the
+> current application as a production service.
 
-- Visual Studio Code or another Python/TypeScript-compatible IDE.
-- GitHub account for repository management and CI/CD.
-- GitHub Actions for automated workflows and quality checks.
-## 4. Repository Structure
+## ✨ What’s Implemented
 
-The project follows a modular structure to keep API endpoints, business logic, data models, and security components separate.
+The current backend foundation includes:
 
-```text
+- ⚡ FastAPI application with versioned API routes.
+- 🐘 PostgreSQL persistence using SQLAlchemy 2.x and Psycopg 3.
+- 🧩 Pydantic v2 request and response schemas.
+- 🔄 Alembic database migrations.
+- 📚 Book creation, retrieval, listing, partial updates, and deletion.
+- ✍️ Multiple authors per book, preserving their supplied order.
+- 🔎 ISBN-10 and ISBN-13 normalization and checksum validation.
+- 📄 Pagination, title/ISBN search, and author filtering.
+- 🚦 Consistent handling of not-found and duplicate-ISBN errors.
+- 🧪 Automated schema and API tests using pytest and FastAPI’s test
+  client.
+- 📖 OpenAPI documentation generated by FastAPI.
+
+## 🧰 Technology Stack
+
+| Area            | Technology     | Role                                        |
+|-----------------|----------------|---------------------------------------------|
+| Language        | Python 3.12+   | Backend implementation                      |
+| API framework   | FastAPI        | HTTP routing, dependency injection, OpenAPI |
+| Validation      | Pydantic v2    | Request and response validation             |
+| ORM             | SQLAlchemy 2.x | Database models and persistence             |
+| Database driver | Psycopg 3      | PostgreSQL connectivity                     |
+| Database        | PostgreSQL 15+ | Relational data storage                     |
+| Migrations      | Alembic        | Version-controlled schema changes           |
+| API contract    | OpenAPI 3.1    | API description                             |
+| Automated tests | pytest, HTTPX  | Schema and API testing                      |
+| Manual testing  | cURL, Postman  | HTTP exploration and testing                |
+
+### 🔮 Planned technologies
+
+These are part of the broader learning plan, not necessarily current
+dependencies or implemented features.
+
+| Area              | Planned technology      | Intended use                            |
+|-------------------|-------------------------|-----------------------------------------|
+| Frontend          | React 19, Vite, TypeScript | Browser-based Books API interface       |
+| UI components     | Ant Design 6               | Frontend interface                      |
+| Containerization  | Docker, Docker Compose     | Run frontend, backend, and PostgreSQL locally |
+| Session storage   | Redis                      | Planned: server-side sessions            |
+| Identity provider | Okta                       | Planned: identity and authentication integration |
+
+## 🏗️ Architecture Overview
+
+The backend follows a layered structure to keep HTTP handling,
+validation, business operations, and persistence concerns separate.
+
+``` mermaid
+flowchart TD
+    Client["🖥️ API Client<br/>cURL / Postman / Frontend"]
+    API["⚡ FastAPI Router<br/>HTTP endpoints"]
+    Schema["🧩 Pydantic Schemas<br/>Request and response validation"]
+    Service["⚙️ Service Layer<br/>Application operations"]
+    DBDep["🔌 Database Dependency<br/>Request-scoped SQLAlchemy Session"]
+    Models["🗃️ SQLAlchemy Models"]
+    Database[("🐘 PostgreSQL")]
+
+    Client --> API
+    API --> Schema
+    API --> Service
+    API --> DBDep
+    Service --> Models
+    DBDep --> Models
+    Models --> Database
+```
+
+| Component   | Responsibility                                                       |
+|-------------|----------------------------------------------------------------------|
+| `api/`      | HTTP endpoints, parameters, status codes, and response handling      |
+| `schemas/`  | Request validation and response serialization                        |
+| `services/` | Application operations and business rules                            |
+| `models/`   | SQLAlchemy database models and relationships                         |
+| `db/`       | Database engine, session factory, base model, and request dependency |
+| `core/`     | Application configuration and shared core components                 |
+
+The backend is the source of truth for application data and, as security
+features are introduced, authorization decisions. The React frontend is a
+client of the API; it does not implement security rules or make
+authorization decisions.
+
+For the detailed architecture and request lifecycle, see the
+[Architecture documentation](docs/architecture/overview.md) and
+[Request/response
+lifecycle](docs/architecture/request-response-lifecycle.md).
+
+## 📁 Repository Overview
+
+This repository is organized as a monorepo containing the React frontend,
+FastAPI backend, PostgreSQL setup, and project documentation.
+
+``` text
 secure-api-lab/
+├── docker/
+│   └── postgres/
+│       └── init/
+│           └── 01-create-test-db.sql
 ├── backend/
+│   ├── .dockerignore
+│   ├── Dockerfile
+│   ├── scripts/
+│   │   └── seed.py            # Explicit development sample-data loader
 │   ├── app/
-│   │   ├── api/
-│   │   ├── core/
-│   │   ├── models/
-│   │   ├── services/
-│   │   └── main.py
-│   ├── tests/
-│   ├── requirements.txt
-│   └── pytest.ini
-│
-├── frontend/
-│
-├── specs/
-│   └── books-api.yml
-│
+│   │   ├── api/             # HTTP routes and response definitions
+│   │   ├── core/            # Application configuration
+│   │   ├── db/              # Database setup and dependencies
+│   │   ├── models/          # SQLAlchemy models
+│   │   ├── schemas/         # Pydantic schemas
+│   │   ├── services/        # Application and business logic
+│   │   └── main.py          # FastAPI application entry point
+│   ├── alembic/             # Database migration environment and versions
+│   ├── tests/               # Automated tests
+│   ├── alembic.ini
+│   ├── pytest.ini
+│   └── requirements.txt
 ├── docs/
-│   ├── books-api-goals-and-design.md
-│   ├── architecture/
-│   ├── decisions/
-│   ├── diagrams/
-│   └── learning/
-│
+│   ├── architecture/        # Architecture guides and flows
+│   ├── decisions/           # Architecture Decision Records (ADRs)
+│   ├── diagrams/            # Mermaid diagram source files
+│   ├── learning/            # Learning notes and walkthroughs
+│   ├── api-guide.md
+│   ├── data-models.md
+│   ├── database-migrations.md
+│   ├── testing-guide.md
+│   └── README.md            # Documentation index
+├── frontend/
+│   ├── .dockerignore
+│   ├── Dockerfile
+│   ├── src/                   # React application, pages, components, API client
+│   ├── package.json
+│   └── vite.config.ts
+├── specs/                   # API specifications
 ├── docker-compose.yml
+├── .env.docker.example
+├── README-Docker-Setup.md
+├── .env.example
 ├── README.md
 └── LICENSE
 ```
 
-The local Python virtual environment (`.venv`) is maintained at the repository root and is not committed to Git.
+> The tree is a high-level guide. Individual files and directories will
+> evolve as new milestones are implemented. The local Python virtual
+> environment (`.venv/`) and local environment files should not be
+> committed.
 
-### 5. Directory Responsibilities
+## 🚀 Getting Started
 
-| Directory | Responsibility |
+The recommended way to run Secure API Lab locally is through **Docker Compose**. Docker manages the backend and PostgreSQL database, providing a consistent development environment without requiring a locally installed Python environment or PostgreSQL server.
+
+### Prerequisites
+
+Ensure the following tools are installed:
+
+| Requirement | Purpose |
 |---|---|
-| `app/` | Main application package |
-| `app/api/` | API routes and endpoint definitions |
-| `app/core/` | Application configuration and security components |
-| `app/models/` | Data models and validation schemas |
-| `app/services/` | Business logic and service implementations |
-| `tests/` | Automated tests |
+| Git | Clone and manage the repository |
+| Docker Desktop or Docker Engine | Build and run containers |
+| Docker Compose V2 | Orchestrate the application services |
+| cURL | Test API endpoints |
+| Postman | Optional API testing client |
+| DBeaver | Optional database inspection tool |
 
-The structure will evolve as additional security modules are introduced.
+Python and PostgreSQL do not need to be installed on the host machine to run the Docker-based environment.
 
-## 6. Development Environment Setup
-
-We use Python's built-in `venv` module for environment isolation.
-
-A virtual environment keeps project dependencies separate from other Python projects on the development machine.
-
-### Step 1: Clone the repository
+### 1. Clone the repository
 
 ```bash
 git clone <repository-url>
-
 cd secure-api-lab
 ```
 
-### Step 2: Create a virtual environment
+### 2. Configure Docker environment variables
+
+Create your local Docker environment file using the example:
 
 ```bash
-python3.12 -m venv .venv
+cp .env.docker.example .env.docker
 ```
 
-### Step 3: Activate the environment
-
-**macOS / Linux**
+Generate local credentials:
 
 ```bash
-source .venv/bin/activate
+# Generate a URL-safe PostgreSQL password.
+openssl rand -hex 24
+
+# Generate an application signing secret.
+openssl rand -hex 32
 ```
 
-**Windows PowerShell**
+Update `.env.docker` with the generated values:
 
-```powershell
-.venv\Scripts\Activate.ps1
-```
+- `POSTGRES_PASSWORD`: generated PostgreSQL password.
+- `JWT_SECRET_KEY`: generated application signing secret.
 
-Once activated, the terminal should display the environment name:
+Keep `.env.docker` out of version control. It contains local credentials and must never be committed.
 
-```text
-(.venv)
-```
+### 3. Build and start the containers
 
-### Step 4: Upgrade pip
+Validate the Docker Compose configuration:
 
 ```bash
-python -m pip install --upgrade pip
+docker compose --env-file .env.docker config
 ```
 
-### Step 5: Install project dependencies
+Build the backend image and start the application:
 
 ```bash
-pip install -r requirements.txt
+docker compose --env-file .env.docker up --build -d
 ```
 
-If setting up the project for the first time and `requirements.txt` is not yet populated, install the packages directly:
+Check the running services:
 
 ```bash
-pip install fastapi "uvicorn[standard]" pytest httpx
+docker compose --env-file .env.docker ps
 ```
 
-### Alternative: Conda Environment
+The Docker Compose development environment consists of:
 
-Developers who prefer Conda can use the following commands instead of `venv`:
-
-```bash
-conda create -n secure-api-lab python=3.12 -y
-
-conda activate secure-api-lab
-
-pip install -r requirements.txt
-```
-
-Use either `venv` or Conda for the project environment, not both simultaneously.
-
-## 7. Dependencies and Packages
-
-For this learning project, `requirements.txt` currently serves as the dependency snapshot. A dedicated dependency-locking workflow may be introduced later.
-
-## Environment Configuration
-
-The application uses environment variables to manage configuration across development, testing, and production environments.
-
-Sensitive configuration such as database credentials and authentication secrets must never be hardcoded into application code or committed to version control.
-
-### Backend configuration
-
-1. Create a local environment file by copying the example:
-
-   ```bash
-   cp .env.example backend/.env
-   ```
-
-   Run this command from the repository root.
-
-2. Update `backend/.env` with your local configuration.
-
-   Example:
-
-   ```dotenv
-   APP_NAME=Secure API Lab
-   APP_ENV=development
-   DEBUG=true
-
-   DATABASE_URL=postgresql+psycopg://<username>:<password>@localhost:5432/secure_api_lab
-
-   LOG_LEVEL=DEBUG
-   ```
-
-3. Ensure that the PostgreSQL database and application user exist before starting the backend.
-
-4. Install the required dependencies and run database migrations before launching the application.
-
-### Environment files
-
-| File | Purpose | Committed to Git? |
+| Service | Purpose | Host URL / Port |
 |---|---|---|
-| `.env.example` | Documents required environment variables and example values | Yes |
-| `backend/.env` | Local backend configuration and credentials | No |
-| `frontend/.env.local` | Local frontend configuration | No |
+| `frontend` | React + Vite development server | http://localhost:5173 |
+| `backend` | FastAPI application | http://localhost:8000 |
+| `db` | PostgreSQL database | `localhost:5433` |
 
-### Security guidelines
+Redis remains deferred until it is needed for session-based authentication.
 
-- Never commit `.env` files, database passwords, API keys, JWT signing keys, or other credentials.
-- Keep `.env.example` updated whenever new configuration variables are introduced.
-- Use separate configuration and credentials for development, testing, staging, and production.
-- Production secrets must be supplied through an appropriate secrets-management mechanism rather than committed environment files.
-- Never expose sensitive backend configuration through frontend environment variables.
-- If a credential is accidentally committed or exposed, rotate it immediately. Removing it from the latest commit does not necessarily remove it from Git history.
+### 4. Apply database migrations
 
-## 7. Running the Application
-
-Ensure the virtual environment is activated.
-
-From the `backend/` directory, run:
+Apply the existing Alembic migrations to initialize the database schema:
 
 ```bash
-uvicorn app.main:app --reload
+docker compose --env-file .env.docker exec backend alembic upgrade head
 ```
 
-The application will start at:
-
-```text
-http://127.0.0.1:8000
-```
-
-The `--reload` option automatically restarts the development server when application files change.
-
-### Available Endpoints
-
-The initial application exposes the following endpoints:
-
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/` | Application welcome message |
-| GET | `/health` | Application health check |
-| GET | `/docs` | Interactive Swagger UI documentation |
-| GET | `/openapi.json` | OpenAPI specification |
-
-### Test the application
-
-Using curl:
+Verify the current migration revision:
 
 ```bash
-curl -i http://127.0.0.1:8000/
+docker compose --env-file .env.docker exec backend alembic current
 ```
 
-Health check:
+### 5. Load development sample data (optional)
+
+The seed script inserts sample books into the development database. It is
+not run automatically when containers start.
 
 ```bash
-curl -i http://127.0.0.1:8000/health
+docker compose --env-file .env.docker exec backend python -u -m scripts.seed
 ```
 
-Expected response:
+The script skips supplied sample records that already exist, so it can be
+run again without repeatedly inserting those records.
 
-```json
-{
-  "status": "healthy",
-  "application": "Secure API Lab",
-  "version": "0.1.0"
-}
-```
+### 6. Access the application
 
-The interactive API documentation is available at:
+| Resource | URL |
+|---|---|
+| Frontend | http://localhost:5173 |
+| API base URL | http://localhost:8000 |
+| Swagger UI | http://localhost:8000/docs |
+| ReDoc | http://localhost:8000/redoc |
+| OpenAPI specification | http://localhost:8000/openapi.json |
 
-http://127.0.0.1:8000/docs
-
-## 8. Testing
-
-The project uses pytest for automated testing.
-
-Tests are maintained in the `tests/` directory.
-
-### Running tests
-
-From the project root:
+Verify the application:
 
 ```bash
-python -m pytest -v
+# Check the health endpoint.
+curl -i http://localhost:8000/health
+
+# Retrieve the books collection.
+curl -i http://localhost:8000/api/v1/books
 ```
 
-The `-v` option displays individual test results.
+You can also use Swagger UI or Postman to explore and test the Books API.
 
-### Pytest Configuration
+### 7. Connect to PostgreSQL using DBeaver (Optional)
 
-The project uses `pytest.ini`:
+The Docker-managed PostgreSQL database is exposed on host port `5433`.
 
-```ini
-[pytest]
-testpaths = tests
-pythonpath = .
+Use the following connection details in DBeaver:
+
+| Setting | Value |
+|---|---|
+| Host | `localhost` |
+| Port | `5433` |
+| Database | `secure_api_lab` |
+| Username | `secure_api_user` |
+| Password | Value configured in `.env.docker` |
+
+The Docker database runs separately from any PostgreSQL installation already present on your machine. The existing host PostgreSQL service on port `5432` remains untouched.
+
+### 8. Run automated tests
+
+The Docker environment provides a dedicated test database named `secure_api_lab_test`.
+
+Run the backend test suite:
+
+```bash
+docker compose --env-file .env.docker exec backend pytest -v
 ```
 
-This configuration:
+**Important:** The test fixtures create and drop tables in the configured test database. Never point `TEST_DATABASE_URL` at the development or production database.
 
-- Specifies the directory containing tests.
-- Adds the project root to Python's import path.
-- Allows test files to import application modules using imports such as:
+### 9. Useful Docker commands
 
-```python
-from app.main import app
+All commands below should be executed from the repository root.
+
+```bash
+# View running services.
+docker compose --env-file .env.docker ps
+
+# Follow logs from all services.
+docker compose --env-file .env.docker logs -f
+
+# Follow logs for one service.
+docker compose --env-file .env.docker logs -f frontend
+docker compose --env-file .env.docker logs -f backend
+docker compose --env-file .env.docker logs -f db
+
+# Show the most recent 100 backend log lines.
+docker compose --env-file .env.docker logs --tail=100 backend
+
+# Stop containers while preserving database data.
+docker compose --env-file .env.docker down
+
+# Start the existing environment again.
+docker compose --env-file .env.docker up -d
+
+# Rebuild images after changing a Dockerfile or dependencies.
+docker compose --env-file .env.docker up --build -d
+
+# Restart one service.
+docker compose --env-file .env.docker restart backend
 ```
 
-### Development vs Production
+**Database persistence warning:** Docker PostgreSQL data is stored in a named volume. Running `docker compose down` preserves this data. Running `docker compose down -v` deletes the volume and its database contents. Do not use `-v` unless you intentionally want to destroy the Docker database environment.
 
-This repository initially runs in a local development environment.
+For the complete Docker setup instructions, architecture, design decisions, troubleshooting and known issues, see the **[Docker Development Guide](README-Docker-Setup.md)**.
+## 📡 API at a Glance
 
-The current setup does not represent a production-ready deployment.
+All Books API endpoints are versioned under `/api/v1`.
 
-Production considerations such as HTTPS termination, secret management, hardened server configuration, logging, monitoring, rate limiting, and deployment packaging will be introduced as the project evolves.
+| Method   | Endpoint                  | Description                            |
+|----------|---------------------------|----------------------------------------|
+| `POST`   | `/api/v1/books`           | Create a book                          |
+| `GET`    | `/api/v1/books`           | List books with pagination and filters |
+| `GET`    | `/api/v1/books/{book_id}` | Retrieve a book                        |
+| `PATCH`  | `/api/v1/books/{book_id}` | Partially update a book                |
+| `DELETE` | `/api/v1/books/{book_id}` | Delete a book                          |
 
-## 10. Books API
+The API supports pagination and optional title/ISBN search and author
+filtering. ISBN is optional; when supplied, it is normalized and
+checksum-validated.
 
-The Books API is the central application used throughout the learning program.
+For request and response examples, validation rules, query parameters,
+and error formats, see the **[API Guide](docs/api-guide.md)**.
 
-The initial implementation provides book management operations:
+## 🧪 Running Tests
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/api/v1/books` | List and search books |
-| POST | `/api/v1/books` | Create a book |
-| GET | `/api/v1/books/{book_id}` | Retrieve a book |
-| PUT | `/api/v1/books/{book_id}` | Replace a book |
-| PATCH | `/api/v1/books/{book_id}` | Partially update a book |
-| DELETE | `/api/v1/books/{book_id}` | Delete a book |
+The test suite uses pytest and a dedicated PostgreSQL test database. Set
+`TEST_DATABASE_URL` before running it:
 
-The initial implementation will be an unauthenticated baseline. Security mechanisms and authorization policies will be introduced incrementally.
+``` bash
+export TEST_DATABASE_URL='postgresql+psycopg://secure_api_user:<URL-ENCODED-PASSWORD>@localhost:5432/secure_api_lab_test'
+python -m pytest backend/tests -v
+```
 
-Refer to:
+⚠️ **Important:** The test fixtures create and drop tables in the
+configured test database. Use only a dedicated, disposable database
+ending in `_test`. Never point the test suite at your development or
+production database.
 
-- `specs/books-api.yml` — OpenAPI contract.
-- `docs/books-api-goals-and-design.md` — Goals, capabilities, personas, roles, and authorization design.
+See the [Testing Guide](docs/testing-guide.md) for fixture behaviour,
+test isolation, and additional commands.
 
----
+## 📚 Documentation
 
-**Project:** Secure API Lab  
-**Primary Language:** Python  
-**Framework:** FastAPI  
-**Purpose:** Hands-on REST API security learning and experimentation
+The `docs/` directory contains the detailed project documentation. Start
+with its **[Documentation Index](docs/README.md)** to browse the
+available guides.
 
-*This README is an evolving document and will be updated as the project develops.*
+| Document                                                                         | What you’ll find                                                   |
+|----------------------------------------------------------------------------------|--------------------------------------------------------------------|
+| [📘 API Guide](docs/api-guide.md)                                                | Endpoints, cURL examples, query parameters, validation, and errors |
+| [🧪 Testing Guide](docs/testing-guide.md)                                        | Test setup, database isolation, fixtures, and test execution       |
+| [🗃️ Data Models](docs/data-models.md)                                            | Book and author entities, relationships, and ER diagram            |
+| [🔄 Database Migrations](docs/database-migrations.md)                            | Alembic workflow and migration practices                           |
+| [🏛️ Architecture Overview](docs/architecture/overview.md)                        | Application layers and component responsibilities                  |
+| [🔁 Request/Response Lifecycle](docs/architecture/request-response-lifecycle.md) | How a request travels through the application                      |
+| [🧭 Architecture Decision Records](docs/decisions/README.md)                     | Why key design and implementation decisions were made              |
+| [📊 Diagram Sources](docs/diagrams/)                                             | Mermaid architecture, flow, and data-model diagrams                |
+| [📚 Documentation Index](docs/README.md)                                         | Complete documentation catalogue                                   |
+| [🐳 Docker Development Guide](README-Docker-Setup.md) | Container setup, service architecture, design decisions, commands, DBeaver, tests, troubleshooting and known issues |
+
+## 🧭 Project Roadmap
+
+The Books API is the foundation for a sequence of practical API security
+milestones.
+
+| Area                         | Planned learning and implementation                                           |
+|------------------------------|-------------------------------------------------------------------------------|
+| HTTP and REST foundations    | HTTP behaviour, API contracts, validation, and error handling                 |
+| Basic Authentication         | HTTP Basic, password hashing, and transport security                          |
+| Session-based authentication | Cookies, server-side sessions, CSRF, fixation, and hijacking                  |
+| Authorization                | RBAC, permissions, ACL, ABAC, and ReBAC                                       |
+| Token-based authentication   | JWT, signing, expiry, refresh, revocation, and replay risks                   |
+| OAuth 2.0                    | Roles, grants, scopes, authorization flows, and client security               |
+| OpenID Connect               | Identity layer, ID tokens, claims, and discovery                              |
+| MFA                          | Factors, enrollment, verification, and recovery                               |
+| HMAC                         | Message authentication, canonicalization, timestamps, and replay prevention   |
+| API hardening                | Threat modelling, OWASP API Security risks, rate limiting, and input controls |
+| Engineering and operations   | Frontend playground, Docker, CI/CD, logging, monitoring, and deployment       |
+
+These are learning goals, not claims that the features are already
+implemented. The current milestone and implementation status should be
+updated as the repository evolves.
+
+## 🔒 Security Notes
+
+This is a learning and experimentation project. The current Books API is
+an unauthenticated development baseline and is **not production-ready**.
+
+Before deploying an application like this, it would need controls
+appropriate to its threat model and environment, including
+authentication and authorization, HTTPS, secure secret management, rate
+limiting, safe logging, database access controls, backups, monitoring,
+and security testing.
+
+Never commit `.env` files, passwords, API keys, signing keys, or other
+secrets. If a credential is exposed, rotate it; deleting it from the
+latest commit does not remove it from Git history.
+
+## 🤝 Contributing and Development
+
+This project is developed incrementally, with implementation, tests, and
+documentation evolving together.
+
+When making a change:
+
+1.  Understand the relevant architecture and existing decisions.
+2.  Keep changes focused and consistent with the existing layers.
+3.  Add or update tests for new behaviour and edge cases.
+4.  Review generated OpenAPI output when the API contract changes.
+5.  Update the relevant documentation and ADRs when design decisions
+    change.
+
+For detailed implementation guidance, start with the [documentation
+index](docs/README.md).
+
+------------------------------------------------------------------------
+
+<div align="center">
+
+**🔐 Secure API Lab**  
+*Build it. Understand it. Secure it.*
+
+</div>
