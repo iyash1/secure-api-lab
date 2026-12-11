@@ -226,3 +226,6 @@ __marimo__/
 # Docker
 .env.docker
 .vscode/settings.json
+
+# Frontend
+frontend/dist/
