@@ -13,9 +13,7 @@ import { MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import dayjs, { type Dayjs } from "dayjs";
 
 import { ApiError, getBook, updateBook } from "../../services/books";
-
-import type { Book } from "../../types/book";
-import type { BookUpdate } from "../../types/book";
+import type { Book, BookUpdate } from "../../types/book";
 
 interface EditBookModalProps {
   bookId: string | null;
@@ -31,7 +29,14 @@ interface EditBookFormValues {
   publication_date?: Dayjs | null;
 }
 
-// Convert API errors into readable messages.
+interface BookRequestState {
+  bookId: string;
+  book: Book | null;
+  loading: boolean;
+  error: string | null;
+}
+
+// Convert API errors into readable messages for the user.
 function getErrorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) {
     return error instanceof Error
@@ -67,7 +72,7 @@ function getErrorMessage(error: unknown): string {
 function toFormValues(book: Book): EditBookFormValues {
   return {
     title: book.title,
-    authors: book.authors,
+    authors: [...book.authors],
     isbn: book.isbn ?? "",
     publisher: book.publisher ?? "",
     publication_date: book.publication_date
@@ -76,7 +81,7 @@ function toFormValues(book: Book): EditBookFormValues {
   };
 }
 
-// Build a PATCH payload containing only changed fields.
+// Build a PATCH payload containing only fields that actually changed.
 function buildUpdatePayload(
   original: Book,
   values: EditBookFormValues,
@@ -84,26 +89,25 @@ function buildUpdatePayload(
   const payload: BookUpdate = {};
 
   const title = values.title.trim();
-
   if (title !== original.title) {
     payload.title = title;
   }
 
-  const authors = values.authors.map((author) => author.trim()).filter(Boolean);
+  const authors = (values.authors ?? [])
+    .map((author) => author.trim())
+    .filter(Boolean);
 
   if (JSON.stringify(authors) !== JSON.stringify(original.authors)) {
     payload.authors = authors;
   }
 
-  // Empty optional fields are sent as null only when they were cleared.
+  // Send null when an optional field is cleared.
   const isbn = values.isbn?.trim() || null;
-
   if (isbn !== original.isbn) {
     payload.isbn = isbn;
   }
 
   const publisher = values.publisher?.trim() || null;
-
   if (publisher !== original.publisher) {
     payload.publisher = publisher;
   }
@@ -119,85 +123,120 @@ function buildUpdatePayload(
 
 function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
   const [form] = Form.useForm<EditBookFormValues>();
-
-  const [book, setBook] = useState<Book | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [request, setRequest] = useState<BookRequestState | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  // Load the latest book details whenever a book is selected.
+  // Fetch the selected book. Abort the request when the selection changes
+  // or the modal is closed so an old response cannot overwrite newer state.
   useEffect(() => {
     if (!bookId) {
-      setBook(null);
+      setRequest(null);
+      form.resetFields();
       return;
     }
 
     const controller = new AbortController();
 
-    async function fetchBook() {
-      setLoading(true);
-      setError(null);
-      setBook(null);
-      form.resetFields();
+    setRequest({
+      bookId,
+      book: null,
+      loading: true,
+      error: null,
+    });
+    form.resetFields();
 
+    async function fetchBook() {
       try {
         const response = await getBook(bookId);
 
         if (!controller.signal.aborted) {
-          setBook(response);
-          form.setFieldsValue(toFormValues(response));
+          setRequest({
+            bookId,
+            book: response,
+            loading: false,
+            error: null,
+          });
         }
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
+      } catch (error) {
+        if (controller.signal.aborted) {
           return;
         }
 
-        if (!controller.signal.aborted) {
-          setError(getErrorMessage(err));
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+        setRequest({
+          bookId,
+          book: null,
+          loading: false,
+          error: getErrorMessage(error),
+        });
       }
     }
 
-    fetchBook();
+    void fetchBook();
 
     return () => controller.abort();
   }, [bookId, form]);
 
+  // Only use request data that belongs to the currently selected book.
+  const currentRequest = request?.bookId === bookId ? request : null;
+
+  const loading =
+    bookId !== null && (currentRequest === null || currentRequest.loading);
+
+  const book = currentRequest?.book ?? null;
+  const error = currentRequest?.error ?? null;
+
+  // Populate the form after the fetched book has been rendered into state.
+  // The Modal uses forceRender so the Form instance is mounted before this.
+  useEffect(() => {
+    if (book) {
+      form.setFieldsValue(toFormValues(book));
+    }
+  }, [book, form]);
+
   async function handleSubmit(values: EditBookFormValues) {
-    if (!bookId || !book) {
+    if (!bookId || !book || submitting) {
       return;
     }
 
     setSubmitting(true);
-    setError(null);
+    setRequest({
+      bookId,
+      book,
+      loading: false,
+      error: null,
+    });
 
     try {
       const payload = buildUpdatePayload(book, values);
 
-      // The backend rejects empty PATCH requests.
+      // The API intentionally rejects empty PATCH requests.
       if (Object.keys(payload).length === 0) {
-        setError("No changes detected. Modify at least one field.");
+        setRequest({
+          bookId,
+          book,
+          loading: false,
+          error: "No changes detected. Modify at least one field.",
+        });
         return;
       }
 
       await updateBook(bookId, payload);
-
       onUpdated();
-    } catch (err) {
-      setError(getErrorMessage(err));
+    } catch (submitError) {
+      setRequest({
+        bookId,
+        book,
+        loading: false,
+        error: getErrorMessage(submitError),
+      });
     } finally {
       setSubmitting(false);
     }
   }
 
   function handleCancel() {
-    setError(null);
+    setRequest(null);
     form.resetFields();
-    setBook(null);
     onCancel();
   }
 
@@ -207,11 +246,11 @@ function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
       open={bookId !== null}
       onCancel={handleCancel}
       footer={null}
-      destroyOnHidden
+      forceRender
     >
       {loading && (
         <div style={{ textAlign: "center", padding: 32 }}>
-          <Spin tip="Loading book details..." />
+          <Spin description="Loading book details..." />
         </div>
       )}
 
@@ -225,142 +264,154 @@ function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
         />
       )}
 
-      {book && !loading && (
-        <Form
-          form={form}
-          layout="vertical"
-          onFinish={handleSubmit}
-          requiredMark="optional"
+      {/* Keep the Form mounted so its instance is connected consistently. */}
+      <Form
+        form={form}
+        layout="vertical"
+        onFinish={handleSubmit}
+        requiredMark="optional"
+        style={{ display: book && !loading ? undefined : "none" }}
+      >
+        <Form.Item
+          label="Title"
+          name="title"
+          rules={[
+            {
+              required: true,
+              whitespace: true,
+              message: "Enter a book title.",
+            },
+            {
+              max: 255,
+              message: "Title cannot exceed 255 characters.",
+            },
+          ]}
         >
-          <Form.Item
-            label="Title"
-            name="title"
+          <Input maxLength={255} />
+        </Form.Item>
+
+        <Form.Item label="Authors" required>
+          <Form.List
+            name="authors"
             rules={[
               {
-                required: true,
-                whitespace: true,
-                message: "Enter a book title.",
-              },
-              {
-                max: 255,
-                message: "Title cannot exceed 255 characters.",
-              },
-            ]}
-          >
-            <Input maxLength={255} />
-          </Form.Item>
+                validator: async (_, authors: string[]) => {
+                  if (!authors || authors.length === 0) {
+                    throw new Error("Add at least one author.");
+                  }
 
-          <Form.Item label="Authors" required>
-            <Form.List
-              name="authors"
-              rules={[
-                {
-                  validator: async (_, authors: string[]) => {
-                    if (!authors || authors.length === 0) {
-                      throw new Error("Add at least one author.");
-                    }
-
-                    if (authors.some((author) => !author?.trim())) {
-                      throw new Error("Author names cannot be empty.");
-                    }
-                  },
+                  if (authors.some((author) => !author?.trim())) {
+                    throw new Error("Author names cannot be empty.");
+                  }
                 },
-              ]}
-            >
-              {(fields, { add, remove }, { errors }) => (
-                <Space direction="vertical" style={{ width: "100%" }}>
-                  {fields.map((field) => (
-                    <Space key={field.key} align="baseline">
-                      <Form.Item
-                        {...field}
-                        rules={[
-                          {
-                            required: true,
-                            whitespace: true,
-                            message: "Enter an author name.",
-                          },
-                          {
-                            max: 150,
-                            message:
-                              "Author name cannot exceed 150 characters.",
-                          },
-                        ]}
-                        style={{ marginBottom: 8, flex: 1 }}
-                      >
-                        <Input maxLength={150} />
-                      </Form.Item>
-
-                      {fields.length > 1 && (
-                        <Button
-                          type="text"
-                          danger
-                          icon={<MinusCircleOutlined />}
-                          onClick={() => remove(field.name)}
-                          aria-label="Remove author"
-                        />
-                      )}
-                    </Space>
-                  ))}
-
-                  <Form.ErrorList errors={errors} />
-
-                  <Button
-                    type="dashed"
-                    onClick={() => add()}
-                    icon={<PlusOutlined />}
-                    block
+              },
+            ]}
+          >
+            {(fields, { add, remove }, { errors }) => (
+              <Space direction="vertical" style={{ width: "100%" }}>
+                {fields.map(({ key, ...field }) => (
+                  <Space
+                    key={key}
+                    align="baseline"
+                    style={{ display: "flex", width: "100%" }}
                   >
-                    Add author
-                  </Button>
-                </Space>
-              )}
-            </Form.List>
-          </Form.Item>
+                    <Form.Item
+                      {...field}
+                      rules={[
+                        {
+                          required: true,
+                          whitespace: true,
+                          message: "Enter an author name.",
+                        },
+                        {
+                          max: 150,
+                          message: "Author name cannot exceed 150 characters.",
+                        },
+                      ]}
+                      style={{ marginBottom: 8, flex: 1 }}
+                    >
+                      <Input maxLength={150} />
+                    </Form.Item>
 
-          <Form.Item
-            label="ISBN (optional)"
-            name="isbn"
-            rules={[
-              {
-                max: 20,
-                message: "ISBN input is too long.",
-              },
-            ]}
+                    {fields.length > 1 && (
+                      <Button
+                        type="text"
+                        danger
+                        icon={<MinusCircleOutlined />}
+                        onClick={() => remove(field.name)}
+                        aria-label="Remove author"
+                      />
+                    )}
+                  </Space>
+                ))}
+
+                <Form.ErrorList errors={errors} />
+
+                <Button
+                  type="dashed"
+                  onClick={() => add()}
+                  icon={<PlusOutlined />}
+                  block
+                >
+                  Add author
+                </Button>
+              </Space>
+            )}
+          </Form.List>
+        </Form.Item>
+
+        <Form.Item
+          label="ISBN (optional)"
+          name="isbn"
+          rules={[
+            {
+              max: 20,
+              message: "ISBN input is too long.",
+            },
+          ]}
+        >
+          <Input />
+        </Form.Item>
+
+        <Form.Item
+          label="Publisher (optional)"
+          name="publisher"
+          rules={[
+            {
+              max: 255,
+              message: "Publisher cannot exceed 255 characters.",
+            },
+          ]}
+        >
+          <Input maxLength={255} />
+        </Form.Item>
+
+        <Form.Item label="Publication Date (optional)" name="publication_date">
+          <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
+        </Form.Item>
+
+        <Form.Item style={{ marginBottom: 0 }}>
+          <Space
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+            }}
           >
-            <Input />
-          </Form.Item>
+            <Button onClick={handleCancel} disabled={submitting}>
+              Cancel
+            </Button>
 
-          <Form.Item
-            label="Publisher (optional)"
-            name="publisher"
-            rules={[
-              {
-                max: 255,
-                message: "Publisher cannot exceed 255 characters.",
-              },
-            ]}
-          >
-            <Input maxLength={255} />
-          </Form.Item>
-
-          <Form.Item
-            label="Publication Date (optional)"
-            name="publication_date"
-          >
-            <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
-          </Form.Item>
-
-          <Form.Item style={{ marginBottom: 0 }}>
-            <Space style={{ display: "flex", justifyContent: "flex-end" }}>
-              <Button onClick={handleCancel}>Cancel</Button>
-
-              <Button type="primary" htmlType="submit" loading={submitting}>
-                Save Changes
-              </Button>
-            </Space>
-          </Form.Item>
-        </Form>
-      )}
+            <Button
+              type="primary"
+              htmlType="submit"
+              loading={submitting}
+              disabled={!book || loading}
+            >
+              Save Changes
+            </Button>
+          </Space>
+        </Form.Item>
+      </Form>
     </Modal>
   );
 }

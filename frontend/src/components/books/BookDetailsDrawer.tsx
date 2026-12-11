@@ -11,66 +11,117 @@ interface BookDetailsDrawerProps {
   onClose: () => void;
 }
 
-function BookDetailsDrawer({ bookId, onClose }: BookDetailsDrawerProps) {
-  const [book, setBook] = useState<Book | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+interface BookRequestState {
+  bookId: string;
+  book: Book | null;
+  loading: boolean;
+  error: string | null;
+}
 
+// Convert API errors into a readable message for the drawer.
+function getErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (typeof error.detail === "string") {
+      return error.detail;
+    }
+
+    if (Array.isArray(error.detail)) {
+      return error.detail
+        .map((item: unknown) => {
+          if (
+            typeof item === "object" &&
+            item !== null &&
+            "msg" in item &&
+            typeof item.msg === "string"
+          ) {
+            return item.msg;
+          }
+
+          return "Invalid input.";
+        })
+        .join(" ");
+    }
+
+    return error.message;
+  }
+
+  return error instanceof Error
+    ? error.message
+    : "An unexpected error occurred.";
+}
+
+function BookDetailsDrawer({ bookId, onClose }: BookDetailsDrawerProps) {
+  const [request, setRequest] = useState<BookRequestState | null>(null);
+
+  // Fetch details whenever the selected book changes.
   useEffect(() => {
     if (!bookId) {
-      setBook(null);
-      setError(null);
+      setRequest(null);
       return;
     }
 
     const controller = new AbortController();
 
-    async function fetchBook() {
-      setLoading(true);
-      setError(null);
-      setBook(null);
+    setRequest({
+      bookId,
+      book: null,
+      loading: true,
+      error: null,
+    });
 
+    async function fetchBook() {
       try {
         const response = await getBook(bookId);
 
         if (!controller.signal.aborted) {
-          setBook(response);
+          setRequest({
+            bookId,
+            book: response,
+            loading: false,
+            error: null,
+          });
         }
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
+      } catch (error) {
+        if (controller.signal.aborted) {
           return;
         }
 
-        if (!controller.signal.aborted) {
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : err instanceof Error
-                ? err.message
-                : "An unexpected error occurred.",
-          );
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+        setRequest({
+          bookId,
+          book: null,
+          loading: false,
+          error: getErrorMessage(error),
+        });
       }
     }
 
-    fetchBook();
+    void fetchBook();
 
-    // Cancel the request if another book is selected or the Drawer closes.
+    // Ignore results from requests belonging to an old selection.
     return () => controller.abort();
   }, [bookId]);
+
+  // Never display data from a previously selected book.
+  const currentRequest = request?.bookId === bookId ? request : null;
+
+  const loading =
+    bookId !== null && (currentRequest === null || currentRequest.loading);
+
+  const book = currentRequest?.book ?? null;
+  const error = currentRequest?.error ?? null;
 
   return (
     <Drawer
       title="Book Details"
       open={bookId !== null}
       onClose={onClose}
-      width={520}
+      size="large"
     >
-      {loading && <Spin tip="Loading book details..." />}
+      {loading && (
+        <div style={{ textAlign: "center", padding: 32 }}>
+          <Spin description="Loading book details..." />
+        </div>
+      )}
 
       {error && (
         <Alert
