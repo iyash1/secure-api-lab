@@ -11,19 +11,9 @@ interface BookDetailsDrawerProps {
   onClose: () => void;
 }
 
-interface BookRequestState {
-  bookId: string;
-  book: Book | null;
-  loading: boolean;
-  error: string | null;
-}
-
-// Convert API errors into a readable message for the drawer.
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (typeof error.detail === "string") {
-      return error.detail;
-    }
+    if (typeof error.detail === "string") return error.detail;
 
     if (Array.isArray(error.detail)) {
       return error.detail
@@ -36,8 +26,7 @@ function getErrorMessage(error: unknown): string {
           ) {
             return item.msg;
           }
-
-          return "Invalid input.";
+          return "The server returned an invalid response.";
         })
         .join(" ");
     }
@@ -47,132 +36,108 @@ function getErrorMessage(error: unknown): string {
 
   return error instanceof Error
     ? error.message
-    : "An unexpected error occurred.";
+    : "An unexpected error occurred while retrieving the book.";
 }
 
-function BookDetailsDrawer({ bookId, onClose }: BookDetailsDrawerProps) {
-  const [request, setRequest] = useState<BookRequestState | null>(null);
+interface BookDetailsContentProps {
+  bookId: string;
+}
 
-  // Fetch details whenever the selected book changes.
+// Each selected book gets a fresh child instance. Closing the Drawer
+// unmounts this component, so stale data cannot leak into another selection.
+function BookDetailsContent({ bookId }: BookDetailsContentProps) {
+  const [book, setBook] = useState<Book | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
-    if (!bookId) {
-      setRequest(null);
-      return;
-    }
-
-    const controller = new AbortController();
-
-    setRequest({
-      bookId,
-      book: null,
-      loading: true,
-      error: null,
-    });
+    let isActive = true;
 
     async function fetchBook() {
       try {
         const response = await getBook(bookId);
-
-        if (!controller.signal.aborted) {
-          setRequest({
-            bookId,
-            book: response,
-            loading: false,
-            error: null,
-          });
-        }
-      } catch (error) {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        setRequest({
-          bookId,
-          book: null,
-          loading: false,
-          error: getErrorMessage(error),
-        });
+        if (isActive) setBook(response);
+      } catch (requestError) {
+        if (isActive) setError(getErrorMessage(requestError));
       }
     }
 
     void fetchBook();
 
-    // Ignore results from requests belonging to an old selection.
-    return () => controller.abort();
+    // getBook currently has no AbortSignal parameter. This guard prevents
+    // a late response from updating state after this component unmounts.
+    return () => {
+      isActive = false;
+    };
   }, [bookId]);
 
-  // Never display data from a previously selected book.
-  const currentRequest = request?.bookId === bookId ? request : null;
+  if (error) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        message="Unable to retrieve book"
+        description={error}
+      />
+    );
+  }
 
-  const loading =
-    bookId !== null && (currentRequest === null || currentRequest.loading);
+  if (!book) {
+    return (
+      <div style={{ textAlign: "center", padding: 32 }}>
+        <Spin description="Loading book details..." />
+      </div>
+    );
+  }
 
-  const book = currentRequest?.book ?? null;
-  const error = currentRequest?.error ?? null;
+  return (
+    <Descriptions bordered column={1} size="middle">
+      <Descriptions.Item label="Title">
+        <Text strong>{book.title}</Text>
+      </Descriptions.Item>
 
+      <Descriptions.Item label="Authors">
+        {book.authors.length > 0 ? book.authors.join(", ") : "—"}
+      </Descriptions.Item>
+
+      <Descriptions.Item label="ISBN">
+        {book.isbn ? <Text code>{book.isbn}</Text> : <Tag>Not available</Tag>}
+      </Descriptions.Item>
+
+      <Descriptions.Item label="Publisher">
+        {book.publisher ?? "—"}
+      </Descriptions.Item>
+
+      <Descriptions.Item label="Publication Date">
+        {book.publication_date ?? "—"}
+      </Descriptions.Item>
+
+      <Descriptions.Item label="Book ID">
+        <Text copyable code>
+          {book.id}
+        </Text>
+      </Descriptions.Item>
+
+      <Descriptions.Item label="Created At">
+        {book.created_at}
+      </Descriptions.Item>
+
+      <Descriptions.Item label="Last Updated">
+        {book.updated_at}
+      </Descriptions.Item>
+    </Descriptions>
+  );
+}
+
+function BookDetailsDrawer({ bookId, onClose }: BookDetailsDrawerProps) {
   return (
     <Drawer
       title="Book Details"
       open={bookId !== null}
       onClose={onClose}
       size="large"
+      destroyOnHidden
     >
-      {loading && (
-        <div style={{ textAlign: "center", padding: 32 }}>
-          <Spin description="Loading book details..." />
-        </div>
-      )}
-
-      {error && (
-        <Alert
-          type="error"
-          showIcon
-          message="Unable to retrieve book"
-          description={error}
-        />
-      )}
-
-      {book && !loading && (
-        <Descriptions bordered column={1} size="middle">
-          <Descriptions.Item label="Title">
-            <Text strong>{book.title}</Text>
-          </Descriptions.Item>
-
-          <Descriptions.Item label="Authors">
-            {book.authors.join(", ")}
-          </Descriptions.Item>
-
-          <Descriptions.Item label="ISBN">
-            {book.isbn ? (
-              <Text code>{book.isbn}</Text>
-            ) : (
-              <Tag>Not available</Tag>
-            )}
-          </Descriptions.Item>
-
-          <Descriptions.Item label="Publisher">
-            {book.publisher ?? "—"}
-          </Descriptions.Item>
-
-          <Descriptions.Item label="Publication Date">
-            {book.publication_date ?? "—"}
-          </Descriptions.Item>
-
-          <Descriptions.Item label="Book ID">
-            <Text copyable code>
-              {book.id}
-            </Text>
-          </Descriptions.Item>
-
-          <Descriptions.Item label="Created At">
-            {book.created_at}
-          </Descriptions.Item>
-
-          <Descriptions.Item label="Last Updated">
-            {book.updated_at}
-          </Descriptions.Item>
-        </Descriptions>
-      )}
+      {bookId !== null && <BookDetailsContent key={bookId} bookId={bookId} />}
     </Drawer>
   );
 }

@@ -29,46 +29,34 @@ interface EditBookFormValues {
   publication_date?: Dayjs | null;
 }
 
-interface BookRequestState {
-  bookId: string;
-  book: Book | null;
-  loading: boolean;
-  error: string | null;
-}
-
-// Convert API errors into readable messages for the user.
 function getErrorMessage(error: unknown): string {
-  if (!(error instanceof ApiError)) {
-    return error instanceof Error
-      ? error.message
-      : "An unexpected error occurred.";
+  if (error instanceof ApiError) {
+    if (typeof error.detail === "string") return error.detail;
+
+    if (Array.isArray(error.detail)) {
+      return error.detail
+        .map((item: unknown) => {
+          if (
+            typeof item === "object" &&
+            item !== null &&
+            "msg" in item &&
+            typeof item.msg === "string"
+          ) {
+            return item.msg;
+          }
+          return "The server returned an invalid response.";
+        })
+        .join(" ");
+    }
+
+    return error.message;
   }
 
-  if (typeof error.detail === "string") {
-    return error.detail;
-  }
-
-  if (Array.isArray(error.detail)) {
-    return error.detail
-      .map((item: unknown) => {
-        if (
-          typeof item === "object" &&
-          item !== null &&
-          "msg" in item &&
-          typeof item.msg === "string"
-        ) {
-          return item.msg;
-        }
-
-        return "Invalid input.";
-      })
-      .join(" ");
-  }
-
-  return error.message;
+  return error instanceof Error
+    ? error.message
+    : "An unexpected error occurred. Please try again.";
 }
 
-// Convert the API response into values suitable for Ant Design Form.
 function toFormValues(book: Book): EditBookFormValues {
   return {
     title: book.title,
@@ -81,7 +69,8 @@ function toFormValues(book: Book): EditBookFormValues {
   };
 }
 
-// Build a PATCH payload containing only fields that actually changed.
+// Build a PATCH body containing only changed values. Empty optional values
+// are sent as null so the API can clear those fields.
 function buildUpdatePayload(
   original: Book,
   values: EditBookFormValues,
@@ -89,28 +78,21 @@ function buildUpdatePayload(
   const payload: BookUpdate = {};
 
   const title = values.title.trim();
-  if (title !== original.title) {
-    payload.title = title;
-  }
+  if (title !== original.title) payload.title = title;
 
   const authors = (values.authors ?? [])
     .map((author) => author.trim())
-    .filter(Boolean);
+    .filter((author) => author.length > 0);
 
   if (JSON.stringify(authors) !== JSON.stringify(original.authors)) {
     payload.authors = authors;
   }
 
-  // Send null when an optional field is cleared.
   const isbn = values.isbn?.trim() || null;
-  if (isbn !== original.isbn) {
-    payload.isbn = isbn;
-  }
+  if (isbn !== original.isbn) payload.isbn = isbn;
 
   const publisher = values.publisher?.trim() || null;
-  if (publisher !== original.publisher) {
-    payload.publisher = publisher;
-  }
+  if (publisher !== original.publisher) payload.publisher = publisher;
 
   const publicationDate = values.publication_date?.format("YYYY-MM-DD") ?? null;
 
@@ -121,156 +103,121 @@ function buildUpdatePayload(
   return payload;
 }
 
-function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
+interface EditBookFormProps {
+  bookId: string;
+  onCancel: () => void;
+  onUpdated: () => void;
+}
+
+// This component is keyed by bookId and unmounted when the Modal closes.
+// Its form and request state therefore cannot be carried into another edit.
+function EditBookForm({ bookId, onCancel, onUpdated }: EditBookFormProps) {
   const [form] = Form.useForm<EditBookFormValues>();
-  const [request, setRequest] = useState<BookRequestState | null>(null);
+  const [book, setBook] = useState<Book | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Fetch the selected book. Abort the request when the selection changes
-  // or the modal is closed so an old response cannot overwrite newer state.
+  // Initial loading is derived from the initial state. The effect does not
+  // synchronously call a state setter, avoiding react-hooks/set-state-in-effect.
+  const loading = book === null && loadError === null;
+
   useEffect(() => {
-    if (!bookId) {
-      setRequest(null);
-      form.resetFields();
-      return;
-    }
-
-    const controller = new AbortController();
-
-    setRequest({
-      bookId,
-      book: null,
-      loading: true,
-      error: null,
-    });
-    form.resetFields();
+    let isActive = true;
 
     async function fetchBook() {
       try {
         const response = await getBook(bookId);
 
-        if (!controller.signal.aborted) {
-          setRequest({
-            bookId,
-            book: response,
-            loading: false,
-            error: null,
-          });
-        }
-      } catch (error) {
-        if (controller.signal.aborted) {
-          return;
-        }
+        if (!isActive) return;
 
-        setRequest({
-          bookId,
-          book: null,
-          loading: false,
-          error: getErrorMessage(error),
-        });
+        // Form is mounted before this asynchronous request completes.
+        form.setFieldsValue(toFormValues(response));
+        setBook(response);
+      } catch (requestError) {
+        if (isActive) setLoadError(getErrorMessage(requestError));
       }
     }
 
     void fetchBook();
 
-    return () => controller.abort();
+    return () => {
+      isActive = false;
+    };
   }, [bookId, form]);
 
-  // Only use request data that belongs to the currently selected book.
-  const currentRequest = request?.bookId === bookId ? request : null;
-
-  const loading =
-    bookId !== null && (currentRequest === null || currentRequest.loading);
-
-  const book = currentRequest?.book ?? null;
-  const error = currentRequest?.error ?? null;
-
-  // Populate the form after the fetched book has been rendered into state.
-  // The Modal uses forceRender so the Form instance is mounted before this.
-  useEffect(() => {
-    if (book) {
-      form.setFieldsValue(toFormValues(book));
-    }
-  }, [book, form]);
-
   async function handleSubmit(values: EditBookFormValues) {
-    if (!bookId || !book || submitting) {
+    if (!book || submitting) return;
+
+    setSubmitError(null);
+
+    const payload = buildUpdatePayload(book, values);
+
+    // The backend rejects an empty PATCH request.
+    if (Object.keys(payload).length === 0) {
+      setSubmitError(
+        "No changes detected. Modify at least one field before saving.",
+      );
       return;
     }
 
     setSubmitting(true);
-    setRequest({
-      bookId,
-      book,
-      loading: false,
-      error: null,
-    });
 
     try {
-      const payload = buildUpdatePayload(book, values);
-
-      // The API intentionally rejects empty PATCH requests.
-      if (Object.keys(payload).length === 0) {
-        setRequest({
-          bookId,
-          book,
-          loading: false,
-          error: "No changes detected. Modify at least one field.",
-        });
-        return;
-      }
-
       await updateBook(bookId, payload);
       onUpdated();
-    } catch (submitError) {
-      setRequest({
-        bookId,
-        book,
-        loading: false,
-        error: getErrorMessage(submitError),
-      });
+    } catch (requestError) {
+      setSubmitError(getErrorMessage(requestError));
     } finally {
       setSubmitting(false);
     }
   }
 
-  function handleCancel() {
-    setRequest(null);
-    form.resetFields();
-    onCancel();
+  if (loadError) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        message="Unable to load book"
+        description={loadError}
+        action={
+          <Button size="small" onClick={onCancel}>
+            Close
+          </Button>
+        }
+      />
+    );
   }
 
   return (
-    <Modal
-      title="Edit Book"
-      open={bookId !== null}
-      onCancel={handleCancel}
-      footer={null}
-      forceRender
-    >
+    <>
       {loading && (
         <div style={{ textAlign: "center", padding: 32 }}>
           <Spin description="Loading book details..." />
         </div>
       )}
 
-      {error && (
+      {submitError && (
         <Alert
           type="error"
           showIcon
           message="Unable to update book"
-          description={error}
+          description={submitError}
+          closable
+          onClose={() => setSubmitError(null)}
           style={{ marginBottom: 16 }}
         />
       )}
 
-      {/* Keep the Form mounted so its instance is connected consistently. */}
+      {/* Keep Form mounted while loading so its instance is connected before
+          the asynchronous response populates the fields. */}
       <Form
         form={form}
         layout="vertical"
         onFinish={handleSubmit}
         requiredMark="optional"
-        style={{ display: book && !loading ? undefined : "none" }}
+        disabled={!book || loading || submitting}
+        style={{ display: book ? undefined : "none" }}
       >
         <Form.Item
           label="Title"
@@ -295,7 +242,7 @@ function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
             name="authors"
             rules={[
               {
-                validator: async (_, authors: string[]) => {
+                validator: async (_, authors: string[] | undefined) => {
                   if (!authors || authors.length === 0) {
                     throw new Error("Add at least one author.");
                   }
@@ -308,7 +255,10 @@ function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
             ]}
           >
             {(fields, { add, remove }, { errors }) => (
-              <Space direction="vertical" style={{ width: "100%" }}>
+              <Space
+                direction="vertical"
+                style={{ display: "flex", width: "100%" }}
+              >
                 {fields.map(({ key, ...field }) => (
                   <Space
                     key={key}
@@ -328,7 +278,7 @@ function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
                           message: "Author name cannot exceed 150 characters.",
                         },
                       ]}
-                      style={{ marginBottom: 8, flex: 1 }}
+                      style={{ flex: 1, marginBottom: 8 }}
                     >
                       <Input maxLength={150} />
                     </Form.Item>
@@ -339,7 +289,7 @@ function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
                         danger
                         icon={<MinusCircleOutlined />}
                         onClick={() => remove(field.name)}
-                        aria-label="Remove author"
+                        aria-label={`Remove author ${field.name + 1}`}
                       />
                     )}
                   </Space>
@@ -349,7 +299,7 @@ function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
 
                 <Button
                   type="dashed"
-                  onClick={() => add()}
+                  onClick={() => add("")}
                   icon={<PlusOutlined />}
                   block
                 >
@@ -366,11 +316,11 @@ function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
           rules={[
             {
               max: 20,
-              message: "ISBN input is too long.",
+              message: "ISBN input cannot exceed 20 characters.",
             },
           ]}
         >
-          <Input />
+          <Input maxLength={20} />
         </Form.Item>
 
         <Form.Item
@@ -387,7 +337,11 @@ function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
         </Form.Item>
 
         <Form.Item label="Publication Date (optional)" name="publication_date">
-          <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
+          <DatePicker
+            style={{ width: "100%" }}
+            format="YYYY-MM-DD"
+            allowClear
+          />
         </Form.Item>
 
         <Form.Item style={{ marginBottom: 0 }}>
@@ -397,7 +351,7 @@ function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
               justifyContent: "flex-end",
             }}
           >
-            <Button onClick={handleCancel} disabled={submitting}>
+            <Button onClick={onCancel} disabled={submitting}>
               Cancel
             </Button>
 
@@ -412,6 +366,27 @@ function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
           </Space>
         </Form.Item>
       </Form>
+    </>
+  );
+}
+
+function EditBookModal({ bookId, onCancel, onUpdated }: EditBookModalProps) {
+  return (
+    <Modal
+      title="Edit Book"
+      open={bookId !== null}
+      onCancel={onCancel}
+      footer={null}
+      destroyOnHidden
+    >
+      {bookId !== null && (
+        <EditBookForm
+          key={bookId}
+          bookId={bookId}
+          onCancel={onCancel}
+          onUpdated={onUpdated}
+        />
+      )}
     </Modal>
   );
 }
